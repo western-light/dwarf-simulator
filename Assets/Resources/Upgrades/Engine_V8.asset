@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2aff34c811caf29959cab54ac0cce69f, type: 3}
+  m_Name: Engine_V8
+  m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarUpgradeDefinition
+  displayName: Moteur V8
+  slot: 2
+  stats:
+    gripBonus: -0.05
+    rollingResistanceReduction: 0
+    steerAngleBonus: 0
+    turnSpeedBonus: 0
+    torqueBonus: 0.8
+    topSpeedBonus: 0.1
+    brakeBonus: 0
+    downforce: 0
+    blackoutDurationBonus: 0
+    recoverySpeedBonus: 0
+  color: {r: 0.55, g: 0.3, b: 0.95, a: 1}
+  visualPrefab: {fileID: 0}
+  visualPosition: {x: 0, y: 0, z: 0}
+  visualEuler: {x: 0, y: 0, z: 0}
+  visualScale: {x: 1, y: 1, z: 1}
+  mirrorOnLeftSide: 1

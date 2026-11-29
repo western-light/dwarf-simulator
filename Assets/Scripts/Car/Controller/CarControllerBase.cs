@@ -124,7 +124,12 @@ namespace DwarfSimulator.Car.Controller
         public float MaxTurnSpeed
         {
             get => _maxTurnSpeed;
-            set => _maxTurnSpeed = Mathf.Max(value, 0f);
+            set
+            {
+                _baseMaxTurnSpeed = Mathf.Max(value, 0f);
+                _maxTurnSpeed = _baseMaxTurnSpeed;
+                ApplyUpgrades(_upgradeStats);
+            }
         }
 
 
@@ -137,7 +142,12 @@ namespace DwarfSimulator.Car.Controller
         public float Mu
         {
             get => _mu;
-            set => _mu = Mathf.Max(value, 0f);
+            set
+            {
+                _baseMu = Mathf.Max(value, 0f);
+                _mu = _baseMu;
+                ApplyUpgrades(_upgradeStats);
+            }
         }
 
         public float WheelRadius
@@ -149,7 +159,12 @@ namespace DwarfSimulator.Car.Controller
         public float RollingResistanceCoef
         {
             get => _rollingResistanceCoef;
-            set => _rollingResistanceCoef = Mathf.Max(value, 0f);
+            set
+            {
+                _baseRollingResistanceCoef = Mathf.Max(value, 0f);
+                _rollingResistanceCoef = _baseRollingResistanceCoef;
+                ApplyUpgrades(_upgradeStats);
+            }
         }
 
         public float AirResistanceReduction
@@ -168,8 +183,44 @@ namespace DwarfSimulator.Car.Controller
 
         public abstract float MotorRevolutionRate { get; }
 
+        private float _baseMu;
+        private float _baseMaxSteerAngle;
+        private float _baseMaxTurnSpeed;
+        private float _baseRollingResistanceCoef;
+        private float _baseMaxBrakeTorque;
+        private float _baseDownforceCoef;
+
+        private CarUpgradeStats _upgradeStats;
+
+        private bool _basesCaptured;
+
+        public void ApplyUpgrades(CarUpgradeStats stats)
+        {
+            _upgradeStats = stats;
+            if (_basesCaptured)
+                OnApplyUpgrades(stats);
+        }
+
+        protected virtual void OnApplyUpgrades(CarUpgradeStats stats)
+        {
+            _mu = _baseMu * CarUpgradeStats.Factor(stats.gripBonus);
+            _maxSteerAngle = _baseMaxSteerAngle * CarUpgradeStats.Factor(stats.steerAngleBonus);
+            _maxTurnSpeed = _baseMaxTurnSpeed * CarUpgradeStats.Factor(stats.turnSpeedBonus);
+            _rollingResistanceCoef = _baseRollingResistanceCoef * (1f - stats.rollingResistanceReduction);
+            _maxBrakeTorque = _baseMaxBrakeTorque * CarUpgradeStats.Factor(stats.brakeBonus);
+            _downforceCoef = _baseDownforceCoef + stats.downforce;
+        }
+
         protected virtual void Awake()
         {
+            _baseMu = _mu;
+            _baseMaxSteerAngle = _maxSteerAngle;
+            _baseMaxTurnSpeed = _maxTurnSpeed;
+            _baseRollingResistanceCoef = _rollingResistanceCoef;
+            _baseMaxBrakeTorque = _maxBrakeTorque;
+            _baseDownforceCoef = _downforceCoef;
+            _basesCaptured = true;
+
             _rigidbody = GetComponent<Rigidbody>();
             _collider = GetComponentInChildren<Collider>();
             _wheels = GetComponentsInChildren<Wheel>();

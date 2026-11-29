@@ -21,6 +21,7 @@ namespace DwarfSimulator.Player
         private InteractorUI _ui;
         private Interactable _currentInteractable;
         private Interactable _pressedTarget;
+        private Interactable _focused;
         private float _pressedAt;
         private bool _pressPending;
         private bool _interactionOpen;
@@ -58,6 +59,7 @@ namespace DwarfSimulator.Player
                 {
                     _ownedLastFrame = false;
                     _pressPending = false;
+                    SetFocus(null);
                     CloseInteraction();
                     if (_ui != null)
                         _ui.UpdateHud(null, null, null);
@@ -83,6 +85,7 @@ namespace DwarfSimulator.Player
                 failure = "Interaction indisponible";
             if (target != null && !target.isActiveAndEnabled)
                 target = null;
+            SetFocus(_player.IsSeated ? null : target);
 
             string hint = _interactionOpen
                 ? $"Choisir : souris ou {Binding(_previous)} / {Binding(_next)} | relacher {Binding(_interact)} pour confirmer"
@@ -148,7 +151,26 @@ namespace DwarfSimulator.Player
             }
         }
 
+        private void SetFocus(Interactable target)
+        {
+            if (_focused == target)
+                return;
+            if (_focused != null)
+                _focused.SetFocused(false);
+            _focused = target;
+            if (_focused != null)
+                _focused.SetFocused(true);
+        }
+
         private string BuildHint(Interactable target)
+        {
+            string hint = BuildTargetHint(target);
+            if (string.IsNullOrEmpty(_player.CarryHint))
+                return hint;
+            return string.IsNullOrEmpty(hint) ? _player.CarryHint : $"{hint}\n{_player.CarryHint}";
+        }
+
+        private string BuildTargetHint(Interactable target)
         {
             string interact = Binding(_interact);
             string navigation = $"{Binding(_previous)} / {Binding(_next)}";
@@ -272,6 +294,8 @@ namespace DwarfSimulator.Player
                 if (target.Choices != null)
                     for (int i = 0; i < target.Choices.Length; i++)
                     {
+                        if (!target.IsVisible(i, _player) || target.Choices[i].MenuOnly)
+                            continue;
                         string unavailable = target.UnavailableReason(i, _player);
                         if (unavailable != null && unavailable != "place actuelle")
                         {
@@ -310,6 +334,7 @@ namespace DwarfSimulator.Player
         private void OnDisable()
         {
             _pressPending = false;
+            SetFocus(null);
             CloseInteraction();
             if (_ownedLastFrame && _ui != null)
                 _ui.UpdateHud(null, null, null);

@@ -19,6 +19,7 @@ namespace DwarfSimulator.Player
         public bool IsSeated => Seat != null;
         public Interactable SeatInteractable { get; private set; }
         public string SeatDescription { get; private set; }
+        public string CarryHint { get; set; }
 
         private void Awake()
         {
