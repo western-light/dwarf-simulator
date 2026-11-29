@@ -9,8 +9,8 @@ using DwarfSimulator.UI;
 
 namespace DwarfSimulator.Car
 {
-    [RequireComponent(typeof(CarControllerBase))]
-    public class CarPlace : NetworkBehaviour, IInteractionAvailability, IInteractionLabel
+    [RequireComponent(typeof(CarControllerBase), typeof(Interactable))]
+    public partial class CarPlace : NetworkBehaviour, IInteractionAvailability, IInteractionLabel, IInteractionVisibility
     {
         public struct SeatAssignments : IPackedAuto
         {
@@ -138,25 +138,27 @@ namespace DwarfSimulator.Car
         private SyncVar<float> _steer = new();
         private readonly SyncVar<float> _throttle = new();
         private readonly SyncVar<float> _brake = new();
-
         private readonly Player.Player[] _occupants = new Player.Player[SeatAssignments.SeatCount];
         private readonly Player.Player[] _resolved = new Player.Player[SeatAssignments.SeatCount];
         private bool _inputNeedsSending = true;
         private CarControllerBase _car;
         private PlayerCarControl _driver;
         private CarCockpit _cockpit;
+        private Interactable _interactable;
         private InputAction _leaveAction;
         private (float steer, float throttle, float brake) _lastInput;
 
         private void Awake()
         {
             _car = GetComponent<CarControllerBase>();
+            _interactable = GetComponent<Interactable>();
             if (!TryGetComponent(out _driver))
                 _driver = gameObject.AddComponent<PlayerCarControl>();
             _driver.UseRemoteInput = true;
             if (!TryGetComponent(out _cockpit))
                 _cockpit = gameObject.AddComponent<CarCockpit>();
             _cockpit.Build(bottom);
+            InitializeUpgrades();
         }
 
         protected override void OnSpawned()
@@ -166,12 +168,17 @@ namespace DwarfSimulator.Car
             _driver.enabled = isServer;
             _leaveAction = InputSystem.actions.FindAction("Jump");
 
+            _loadout.onChanged += OnLoadoutChanged;
+            OnLoadoutChanged(_loadout.value);
+            SpawnLoot();
+
             _seats.onChanged += OnAssignmentsChanged;
             OnAssignmentsChanged(_seats.value);
         }
 
         protected override void OnDespawned()
         {
+            _loadout.onChanged -= OnLoadoutChanged;
             _seats.onChanged -= OnAssignmentsChanged;
             for (int seat = 0; seat < _occupants.Length; seat++)
             {
@@ -214,6 +221,7 @@ namespace DwarfSimulator.Car
             bool onPassenger = false;
             for (int seat = SeatAssignments.FirstPassengerSeat; seat < SeatAssignments.SeatCount; seat++)
                 onPassenger |= IsLocalOccupant(seat);
+            _interactable.SetGlowSuppressed(onTop || onBottom || onPassenger);
             if (!onTop && !onBottom && !onPassenger)
                 return;
 
@@ -265,6 +273,8 @@ namespace DwarfSimulator.Car
         {
             if (!isSpawned)
                 return "interaction indisponible";
+            if (IsUpgradeChoice(choiceIndex))
+                return UpgradeUnavailableReason(choiceIndex, player);
             if (choiceIndex < 0 || choiceIndex > 2)
                 return "interaction indisponible";
             PlayerID? owner = player != null ? player.owner : null;
@@ -284,6 +294,8 @@ namespace DwarfSimulator.Car
 
         public string ChoiceName(int choiceIndex, Player.Player player, string defaultName)
         {
+            if (IsUpgradeChoice(choiceIndex))
+                return UpgradeChoiceName(choiceIndex, player, defaultName);
             if (choiceIndex < 0 || choiceIndex > 1 || player == null || !player.owner.HasValue)
                 return defaultName;
             SeatAssignments seats = _seats.value;
@@ -389,7 +401,7 @@ namespace DwarfSimulator.Car
                     Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
                 if (oldPlayer.isOwner)
                 {
-                    DriverVision.SetDriving(false, blackoutSeconds, recoverySeconds);
+                    DriverVision.SetDriving(false, BlackoutSeconds, RecoverySeconds);
                     if (oldPlayer.TryGetComponent(out Player.CameraSync oldCamera))
                         oldCamera.UnlockView();
                 }
@@ -406,7 +418,7 @@ namespace DwarfSimulator.Car
                 else
                     newPlayer.SetLimbTargets(null, null, null, null);
                 if (newPlayer.isOwner)
-                    DriverVision.SetDriving(seat == top, blackoutSeconds, recoverySeconds);
+                    DriverVision.SetDriving(seat == top, BlackoutSeconds, RecoverySeconds);
                 if (newPlayer.isOwner && newPlayer.TryGetComponent(out Player.CameraSync newCamera))
                 {
                     if (seat == top)

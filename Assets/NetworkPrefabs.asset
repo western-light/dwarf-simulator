@@ -19,6 +19,10 @@ MonoBehaviour:
   searchAllIfNoFolder: 1
   linkedNetworkPrefabs: []
   prefabs:
+  - guid: 57f8862a2c154dad884ebe086c936774
+    prefab: {fileID: 1730000000000000001, guid: 57f8862a2c154dad884ebe086c936774, type: 3}
+    pooled: 0
+    warmupCount: 5
   - guid: f8efee91334343d3b88269b1f6230b29
     prefab: {fileID: 1009215913774552843, guid: f8efee91334343d3b88269b1f6230b29, type: 3}
     pooled: 0

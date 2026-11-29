@@ -18,6 +18,7 @@ namespace DwarfSimulator.Player.Interactor
         [SerializeField] private Transform interactUITransform;
 
         private List<GameObject> _choiceObjects;
+        private readonly List<int> _buttonChoices = new List<int>();
         private Action _onClosed;
         private Choice _selectedChoice;
         private Player _interactor;
@@ -65,44 +66,19 @@ namespace DwarfSimulator.Player.Interactor
                 return false;
             }
 
-            _choiceObjects = new List<GameObject>();
-            ChoiceButton selectedButton = null;
-            Choice initialChoice = null;
-            int defaultIndex = target.DefaultChoice(interactor);
             _target = target;
-            for (int i = 0; i < choices.Length; i++)
-            {
-                Choice choice = choices[i];
-                if (choice == null)
-                {
-                    Debug.LogWarning("An interaction choice is missing.", this);
-                    continue;
-                }
-
-                GameObject button = Instantiate(interactButtonPrefab, interactUITransform);
-                _choiceObjects.Add(button);
-                ChoiceButton choiceButton = button.GetComponent<ChoiceButton>();
-                int index = i;
-                choiceButton.SetChoice(choice, () => { _selectedChoice = choice; _selectedIndex = index; },
-                    target.ChoiceName(i, interactor),
-                    target.UnavailableReason(i, interactor));
-                if (selectedButton == null || i == defaultIndex)
-                {
-                    selectedButton = choiceButton;
-                    initialChoice = choice;
-                    _selectedIndex = i;
-                }
-            }
-
+            _interactor = interactor;
+            _choiceObjects = new List<GameObject>();
+            ChoiceButton selectedButton = BuildButtons(target.DefaultChoice(interactor));
             if (selectedButton == null)
             {
                 _choiceObjects = null;
+                _target = null;
+                _interactor = null;
                 return false;
             }
 
             _onClosed = onClosed;
-            _interactor = interactor;
-            _selectedChoice = initialChoice;
             _virtualPointer = Vector2.zero;
             _eventSystem = EventSystem.current;
             if (_eventSystem != null)
@@ -116,17 +92,87 @@ namespace DwarfSimulator.Player.Interactor
             return true;
         }
 
+        private ChoiceButton BuildButtons(int preferredIndex)
+        {
+            _buttonChoices.Clear();
+            ChoiceButton selectedButton = null;
+            Choice[] choices = _target.Choices;
+            for (int i = 0; i < choices.Length; i++)
+            {
+                Choice choice = choices[i];
+                if (choice == null)
+                {
+                    Debug.LogWarning("An interaction choice is missing.", this);
+                    continue;
+                }
+                if (!_target.IsVisible(i, _interactor))
+                    continue;
+
+                GameObject button = Instantiate(interactButtonPrefab, interactUITransform);
+                _choiceObjects.Add(button);
+                _buttonChoices.Add(i);
+                ChoiceButton choiceButton = button.GetComponent<ChoiceButton>();
+                int index = i;
+                choiceButton.SetChoice(choice, () => { _selectedChoice = choice; _selectedIndex = index; },
+                    _target.ChoiceName(i, _interactor),
+                    _target.UnavailableReason(i, _interactor));
+                if (selectedButton == null || i == preferredIndex)
+                {
+                    selectedButton = choiceButton;
+                    _selectedChoice = choice;
+                    _selectedIndex = i;
+                }
+            }
+            return selectedButton;
+        }
+
+        private bool VisibilityChanged()
+        {
+            int visible = 0;
+            Choice[] choices = _target.Choices;
+            for (int i = 0; i < choices.Length; i++)
+            {
+                if (choices[i] == null || !_target.IsVisible(i, _interactor))
+                    continue;
+                if (visible >= _buttonChoices.Count || _buttonChoices[visible] != i)
+                    return true;
+                visible++;
+            }
+            return visible != _buttonChoices.Count;
+        }
+
+        private void RebuildButtons()
+        {
+            foreach (GameObject button in _choiceObjects)
+                Destroy(button);
+            _choiceObjects.Clear();
+            ChoiceButton selectedButton = BuildButtons(_selectedIndex);
+            if (selectedButton == null)
+            {
+                StopInteract();
+                return;
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)interactUITransform);
+            selectedButton.Select();
+            _virtualPointer = Vector2.zero;
+        }
+
         public void UpdateSelection()
         {
             if (_choiceObjects == null)
                 return;
 
-            for (int i = 0, buttonIndex = 0; i < _target.Choices.Length; i++)
+            if (VisibilityChanged())
             {
-                Choice choice = _target.Choices[i];
-                if (choice == null)
-                    continue;
-                _choiceObjects[buttonIndex++].GetComponent<ChoiceButton>()
+                RebuildButtons();
+                if (_choiceObjects == null)
+                    return;
+            }
+
+            for (int buttonIndex = 0; buttonIndex < _choiceObjects.Count; buttonIndex++)
+            {
+                int i = _buttonChoices[buttonIndex];
+                _choiceObjects[buttonIndex].GetComponent<ChoiceButton>()
                     .SetAvailability(_target.ChoiceName(i, _interactor), _target.UnavailableReason(i, _interactor));
             }
 
@@ -134,13 +180,9 @@ namespace DwarfSimulator.Player.Interactor
                 _previous != null && _previous.WasPressedThisFrame() ? -1 : 0;
             if (step != 0)
             {
-                int index = _selectedIndex;
-                do
-                    index = (index + step + _target.Choices.Length) % _target.Choices.Length;
-                while (_target.Choices[index] == null);
-                int buttonIndex = 0;
-                for (int i = 0; i < index; i++)
-                    if (_target.Choices[i] != null) buttonIndex++;
+                int count = _choiceObjects.Count;
+                int current = Mathf.Max(0, _buttonChoices.IndexOf(_selectedIndex));
+                int buttonIndex = (current + step + count) % count;
                 _choiceObjects[buttonIndex].GetComponent<ChoiceButton>().Select();
                 _virtualPointer = Vector2.zero;
                 return;
@@ -208,6 +250,7 @@ namespace DwarfSimulator.Player.Interactor
 
             List<GameObject> buttons = _choiceObjects;
             _choiceObjects = null;
+            _buttonChoices.Clear();
             _selectedChoice = null;
             _interactor = null;
             _target = null;

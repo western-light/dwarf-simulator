@@ -42,6 +42,7 @@ namespace DwarfSimulator.Car
         private Pedal _throttle;
         private Pedal _brake;
 
+        public Transform SteeringWheel => _wheel;
         public Transform LeftGrip { get; private set; }
         public Transform RightGrip { get; private set; }
         public Transform ThrottleFoot => _throttle?.FootTarget;

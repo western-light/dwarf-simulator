@@ -42,10 +42,29 @@ namespace DwarfSimulator.Car.Controller
 
         public override float MaxSpeedKPH => Mathf.Max(_maxForwardSpeedKPH, _maxBackwardSpeedKPH);
 
+        private float _baseMaxForwardSpeedKPH;
+        private float _baseMaxBackwardSpeedKPH;
+        private float _baseMaxMotorTorque;
+
         protected override void Awake()
         {
             base.Awake();
 
+            _baseMaxForwardSpeedKPH = _maxForwardSpeedKPH;
+            _baseMaxBackwardSpeedKPH = _maxBackwardSpeedKPH;
+            _baseMaxMotorTorque = _maxMotorTorque;
+            _maxMotorForwardRPM = CalcMotorRPMFromSpeedKPH(_maxForwardSpeedKPH);
+            _maxMotorBackwardRPM = CalcMotorRPMFromSpeedKPH(_maxBackwardSpeedKPH);
+        }
+
+        protected override void OnApplyUpgrades(CarUpgradeStats stats)
+        {
+            base.OnApplyUpgrades(stats);
+
+            _maxMotorTorque = _baseMaxMotorTorque * CarUpgradeStats.Factor(stats.torqueBonus);
+            float speedFactor = CarUpgradeStats.Factor(stats.topSpeedBonus);
+            _maxForwardSpeedKPH = _baseMaxForwardSpeedKPH * speedFactor;
+            _maxBackwardSpeedKPH = _baseMaxBackwardSpeedKPH * speedFactor;
             _maxMotorForwardRPM = CalcMotorRPMFromSpeedKPH(_maxForwardSpeedKPH);
             _maxMotorBackwardRPM = CalcMotorRPMFromSpeedKPH(_maxBackwardSpeedKPH);
         }
