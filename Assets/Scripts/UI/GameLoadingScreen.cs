@@ -9,7 +9,7 @@ namespace DwarfSimulator.UI
     public sealed class GameLoadingScreen : MonoBehaviour
     {
         private const float FadeDuration = 0.45f;
-        private const float MinimumCoveredDuration = 2.5f;
+        private const float MinimumCoveredDuration = 1.5f;
         private const float SpinDuration = 2.4f;
         private const int AtlasSize = 12;
         private const float CellSize = 1f / AtlasSize;

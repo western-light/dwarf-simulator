@@ -1132,7 +1132,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.LootSpawnPoint
   radius: 0
-  capacity: 1
+  spawnChance: 1
   onlySlots: 
 --- !u!4 &59541753
 Transform:
@@ -3554,7 +3554,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.LootSpawnPoint
   radius: 0
-  capacity: 1
+  spawnChance: 1
   onlySlots: 
 --- !u!4 &190136695
 Transform:
@@ -6003,7 +6003,7 @@ Camera:
     height: 1
   near clip plane: 0.1
   far clip plane: 5000
-  field of view: 40
+  field of view: 60.000004
   orthographic: 0
   orthographic size: 10
   m_Depth: -1
@@ -6029,8 +6029,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0.2}
+  m_LocalRotation: {x: -0.04287337, y: 0.7727136, z: -0.05246958, w: -0.631128}
+  m_LocalPosition: {x: 19.417267, y: 2.7041018, z: 3.9569774}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6280,7 +6280,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.LootSpawnPoint
   radius: 0
-  capacity: 1
+  spawnChance: 1
   onlySlots: 
 --- !u!4 &336046761
 Transform:
@@ -9621,7 +9621,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.LootSpawnPoint
   radius: 0
-  capacity: 1
+  spawnChance: 1
   onlySlots: 
 --- !u!4 &654101142
 Transform:
@@ -16293,7 +16293,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.LootSpawnPoint
   radius: 0
-  capacity: 1
+  spawnChance: 1
   onlySlots: 
 --- !u!4 &1130644071
 Transform:
@@ -18971,7 +18971,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cfcb920b5e3b7924ea4f2b8a047e2edf, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: PurrNet.Runtime::PurrNet.Transports.LocalTransport
 --- !u!114 &1349514677
 MonoBehaviour:
@@ -18983,7 +18983,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e690c672068a1d5429d0ea2258a01afa, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: PurrNet.Lobby::PurrNet.Lobby.GameSession
   _orchestrator: {fileID: 11400000, guid: 46b1c90d1b35527f2a36d0ea10e41487, type: 2}
   _menuScene: MenuScene
@@ -19000,7 +19000,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 56ce4257269a445fb8316d254387866a, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Lobby::DwarfSimulator.Lobby.GameSceneFlow
   _theme: {fileID: 11400000, guid: 3819107be547968459949c98ce37719b, type: 2}
 --- !u!1001 &1354289838
@@ -23796,7 +23796,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.LootSpawnPoint
   radius: 0
-  capacity: 1
+  spawnChance: 1
   onlySlots: 
 --- !u!4 &1675977619
 Transform:
@@ -29669,7 +29669,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f0a2ceb8b7cc9a94fbe2f4773dd78b74, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: PurrUI.Runtime::PurrNet.UI.ViewStack
 --- !u!114 &2459570761972843517
 MonoBehaviour:
@@ -29681,7 +29681,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 12398da38436438ba30aa78c028bdcb7, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Lobby::DwarfSimulator.Lobby.GamePauseMenu
   _theme: {fileID: 11400000, guid: 3819107be547968459949c98ce37719b, type: 2}
   _stack: {fileID: 2459570761972843516}

@@ -75,7 +75,6 @@ namespace DwarfSimulator.Lobby
             _resumeButton = AddAction(panel, "Resume", Resume, 101, true);
             AddAction(panel, "Settings", ShowSettings, 177);
             AddAction(panel, "Leave game", LeaveGame, 253);
-            AddAction(panel, "Quit", QuitGame, 329);
             EventSystem.current?.SetSelectedGameObject(_resumeButton.gameObject);
         }
 
@@ -116,14 +115,6 @@ namespace DwarfSimulator.Lobby
         }
 
         private void Resume() => Close(true);
-        private static void QuitGame()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
-        }
 
         private void OnDisable() => Close(!_leaving && gameObject.scene.isLoaded);
 

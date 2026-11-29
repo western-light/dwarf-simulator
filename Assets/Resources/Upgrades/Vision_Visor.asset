@@ -24,9 +24,9 @@ MonoBehaviour:
     brakeBonus: 0
     downforce: 0
     blackoutDurationBonus: 0.5
-    recoverySpeedBonus: 2.0
-  color: {r: 1.0, g: 0.4, b: 0.7, a: 1}
-  visualPrefab: {fileID: 0}
+    recoverySpeedBonus: 2
+  color: {r: 1, g: 0.4, b: 0.7, a: 1}
+  visualPrefab: {fileID: 919132149155446097, guid: 86550fe255f97ef47af0cc4cf554ff09, type: 3}
   visualPosition: {x: 0, y: 0, z: 0}
   visualEuler: {x: 0, y: 0, z: 0}
   visualScale: {x: 1, y: 1, z: 1}
