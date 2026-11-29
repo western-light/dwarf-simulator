@@ -12,7 +12,7 @@ namespace PurrNet.Lobby
 
         /// <summary>
         /// The lobby the player is currently in, if any. Held here so the game
-        /// scene can leave it on the way back to the menu. Survives scene loads
+        /// scene can retain or leave it on the way back to the menu. Survives scene loads
         /// because this asset is shared between the menu and game scenes.
         /// </summary>
         [System.NonSerialized] public ILobby activeLobby;
@@ -20,11 +20,16 @@ namespace PurrNet.Lobby
         /// <summary>Why the player last left the game scene. The menu reads this to react.</summary>
         [System.NonSerialized] public GameExitReason lastExitReason;
 
+        /// <summary>The connection this player just left, so its lobby can ignore the previous start announcement.</summary>
+        [System.NonSerialized] public string previousGameConnection;
+
         /// <summary>Scene active when the game was launched; the game scene returns here. Set by the allocator at load.</summary>
         [System.NonSerialized] public string menuScene;
 
         /// <summary>The orchestrator currently driving the process, set by LobbyManager on menu boot.</summary>
         public static GameOrchestrator active { get; internal set; }
+
+        public void Activate() => active = this;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -46,6 +51,7 @@ namespace PurrNet.Lobby
             {
                 active.activeLobby = null;
                 active.lastExitReason = GameExitReason.None;
+                active.previousGameConnection = null;
                 active.menuScene = null;
             }
 

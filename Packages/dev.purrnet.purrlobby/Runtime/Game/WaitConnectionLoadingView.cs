@@ -10,8 +10,9 @@ namespace PurrNet.Lobby
 
         private FullScreenLoadingView _loadingScreen;
 
-        private void Awake()
+        private void OnEnable()
         {
+            NetworkManager.onAnyClientConnectionState += OnConnectionStateEvent;
             if (!NetworkManager.isClientStatic)
             {
                 _loadingScreen = _stack.Push<FullScreenLoadingView>();
@@ -19,14 +20,10 @@ namespace PurrNet.Lobby
             }
         }
 
-        private void OnEnable()
-        {
-            NetworkManager.onAnyClientConnectionState += OnConnectionStateEvent;
-        }
-
         private void OnDisable()
         {
             NetworkManager.onAnyClientConnectionState -= OnConnectionStateEvent;
+            CloseLoadingView();
         }
 
         private void OnConnectionStateEvent(ConnectionState conn)
@@ -37,7 +34,14 @@ namespace PurrNet.Lobby
             _loadingScreen.Setup($"{conn}...");
 
             if (conn == ConnectionState.Connected)
+                CloseLoadingView();
+        }
+
+        private void CloseLoadingView()
+        {
+            if (_stack && _loadingScreen)
                 _stack.Pop(_loadingScreen);
+            _loadingScreen = null;
         }
     }
 }

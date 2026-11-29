@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using DwarfSimulator.UI;
 
 namespace DwarfSimulator.Player
 {
@@ -57,14 +58,17 @@ namespace DwarfSimulator.Player
             if (_anim != null && (!_anim.enabled || _anim.runtimeAnimatorController == null))
                 _anim = null;
             _playerCamera = Camera.main.transform;
-            _moveAction = InputSystem.actions.FindAction("Move");
-            _runAction = InputSystem.actions.FindAction("Sprint");
-            _jumpAction = InputSystem.actions.FindAction("Jump");
-            
+            var gameplay = GamePreferences.Gameplay;
+            _moveAction = gameplay.FindAction("Move");
+            _runAction = gameplay.FindAction("Sprint");
+            _jumpAction = gameplay.FindAction("Jump");
         }
 
         void Update()
         {
+            if (!_player.isOwner)
+                return;
+
             if (_player.IsSeated || _interactionFrozen)
             {
                 _jumpRequested = false;
@@ -72,7 +76,7 @@ namespace DwarfSimulator.Player
                 return;
             }
 
-            if (_jumpAction.WasPressedThisFrame())
+            if (!LocalGameplayInput.Blocked && _jumpAction.WasPressedThisFrame())
             {
                 _jumpRequested = true;
                 _jumpRequestedAt = Time.time;
@@ -81,6 +85,9 @@ namespace DwarfSimulator.Player
 
         void FixedUpdate()
         {
+            if (!_player.isOwner)
+                return;
+
             if (_player.IsSeated || _interactionFrozen)
             {
                 _jumpRequested = false;
@@ -98,13 +105,15 @@ namespace DwarfSimulator.Player
                 return;
             }
             
-            Vector2 moveInput = _moveAction.ReadValue<Vector2>();
+            if (LocalGameplayInput.Blocked)
+                _jumpRequested = false;
+            Vector2 moveInput = LocalGameplayInput.Blocked ? Vector2.zero : _moveAction.ReadValue<Vector2>();
             Vector3 cameraForward = Vector3.ProjectOnPlane(_playerCamera.forward, Vector3.up).normalized;
             Vector3 cameraRight = Vector3.ProjectOnPlane(_playerCamera.right, Vector3.up).normalized;
             Vector3 moveDirection = (cameraForward * moveInput.y + cameraRight * moveInput.x).normalized;
             if (moveDirection.magnitude > 0.1f)
                 _lastMoveDirection = moveDirection;
-            bool run = _runAction.IsPressed();
+            bool run = !LocalGameplayInput.Blocked && _runAction.IsPressed();
             float speed = run ? runSpeed : moveSpeed;
             
             if (_anim != null) _anim.SetBool("Walk", moveDirection.magnitude > 0);

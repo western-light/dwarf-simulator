@@ -10,6 +10,8 @@ using PurrNet.Lobby;
 using PurrNet;
 using PurrNet.Transports;
 using DwarfSimulator.Player;
+using DwarfSimulator.UI;
+using PurrNet.Voice;
 
 #if !EOS_DISABLE
 using Epic.OnlineServices;
@@ -64,7 +66,6 @@ namespace DwarfSimulator.Lobby
 
         private ILobby _lobby;
         private bool _lobbyConnected;
-        private bool _hasLocalMicEnabled;
         private float _allReadyTimer;
         private bool _wasAllReady;
         private bool _gameStarted;
@@ -77,19 +78,15 @@ namespace DwarfSimulator.Lobby
         private string _connectedHostId;
         private bool _isPublic;
         private ILobby _visibilityChangeLobby;
+        private string _previousGameConnection;
 
         private GameOrchestrator _orchestrator;
 
         public ILobby lobby => _lobby;
         private readonly Dictionary<IPlayer, GameObject> _uiPlayerEntry = new();
 
-#if PURR_VOICE
-        public bool localMicEnabled => _hasLocalMicEnabled;
-        public event Action<bool> onLocalMicEnabledChanged;
-#endif
 
-
-        public void Setup(ILobby lobby, GameOrchestrator orchestrator)
+        public void Setup(ILobby lobby, GameOrchestrator orchestrator, string previousGameConnection = null)
         {
             if (lobby == null || !orchestrator)
                 throw new ArgumentException("A lobby and an orchestrator are required.");
@@ -110,6 +107,7 @@ namespace DwarfSimulator.Lobby
             _wasAllReady = false;
             _closingLobby = false;
             _localPlayerId = lobby?.localPlayer?.id;
+            _previousGameConnection = previousGameConnection;
             ResetStatusLabels();
 
             _lobby = lobby;
@@ -135,14 +133,22 @@ namespace DwarfSimulator.Lobby
             PublishLocalCustomisation();
             showRock();
             RenderPlayerList(lobby);
-            _microphoneFeature.SetActive(false);
+            _microphoneFeature.SetActive(true);
             ConnectToLobby(lobby);
             _lobbyManager.GoToLobby();
 
-            if (_lobby.lobbyData.TryGetData(LOBBY_STATUS_STRING, out var lobbyStatus))
-                OnMetadata(LOBBY_STATUS_STRING, lobbyStatus);
-            if (_lobby.lobbyData.TryGetData(LOBBY_STATUS_DETAILS_STRING, out var lobbyStatusDetails))
-                OnMetadata(LOBBY_STATUS_DETAILS_STRING, lobbyStatusDetails);
+            if (previousGameConnection != null && _lobby.isOwner)
+            {
+                _lobby.lobbyData.SetData(LOBBY_STATUS_STRING, _lobbyStatus.text);
+                _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails.text);
+            }
+            else if (previousGameConnection == null)
+            {
+                if (_lobby.lobbyData.TryGetData(LOBBY_STATUS_STRING, out var lobbyStatus))
+                    OnMetadata(LOBBY_STATUS_STRING, lobbyStatus);
+                if (_lobby.lobbyData.TryGetData(LOBBY_STATUS_DETAILS_STRING, out var lobbyStatusDetails))
+                    OnMetadata(LOBBY_STATUS_DETAILS_STRING, lobbyStatusDetails);
+            }
             if (_lobby.lobbyData.TryGetData(LOBBY_CONN_INFO, out var lobbyConnInfo))
                 OnMetadata(LOBBY_CONN_INFO, lobbyConnInfo);
 
@@ -150,9 +156,37 @@ namespace DwarfSimulator.Lobby
 
         void OnEnable()
         {
+            GamePreferences.VoiceChanged += UpdateMicGraphics;
             RefreshLobbyCode();
             RefreshOwnerControls();
             UpdateMicGraphics();
+        }
+
+        private void OnDisable() => GamePreferences.VoiceChanged -= UpdateMicGraphics;
+
+        private void LateUpdate()
+        {
+            if (_lobby?.localPlayer == null || _closingLobby)
+                return;
+
+            string localId = _lobby.localPlayer.id;
+            foreach (var entry in _uiPlayerEntry)
+            {
+                if (!entry.Value || !entry.Value.TryGetComponent(out VoiceMouth mouth))
+                    continue;
+
+                PurrVoicePlayer voice = null;
+                foreach (var endpoint in LobbyVoiceEndpoint.Active)
+                {
+                    bool isMatch = entry.Key.id == localId ? endpoint.isOwner :
+                        !endpoint.isOwner && endpoint.MemberId == entry.Key.id;
+                    if (!isMatch)
+                        continue;
+                    voice = endpoint.Voice;
+                    break;
+                }
+                mouth.SetSource(voice);
+            }
         }
 
         private void OnDestroy()
@@ -524,7 +558,7 @@ namespace DwarfSimulator.Lobby
             RefreshOwnerControls();
             SetLoadingStatus();
             var startingLobby = _lobby;
-            LaunchGame(async loadingView =>
+            LaunchGame(async screen =>
             {
                 var orchestrator = _orchestrator;
                 var joinInfo = await orchestrator.gameAllocator.AllocateGame(startingLobby);
@@ -536,50 +570,52 @@ namespace DwarfSimulator.Lobby
 
                 GameStartKeys.PublishConnectionInfo(startingLobby, joinInfo.connection);
 
-                // TODO :
-                // loadingView.Setup("Loading game ...");
+                screen.SetStatus("Loading the world...");
                 _loadingGame = true;
                 DisconnectFromLobby();
                 await orchestrator.gameAllocator.LoadGame(startingLobby);
                 if (ReferenceEquals(orchestrator.activeLobby, startingLobby))
+                {
+                    screen.SetStatus("Connecting to the game...");
                     orchestrator.gameAllocator.Connect(joinInfo.connection, true);
+                }
             }).Forget("[LobbyView] StartGame failed");
         }
 
         private void JoinGame(string rawConnectionInfo)
         {
-            if (_gameStarted || _closingLobby || _lobby == null || string.IsNullOrEmpty(rawConnectionInfo))
+            if (_gameStarted || _closingLobby || _lobby == null || string.IsNullOrEmpty(rawConnectionInfo) ||
+                string.Equals(rawConnectionInfo, _previousGameConnection, StringComparison.Ordinal))
                 return;
 
             _gameStarted = true;
             var joiningLobby = _lobby;
-            LaunchGame(async loadingView =>
+            LaunchGame(async screen =>
             {
                 if (!GameStartKeys.TryReadConnectionInfo(rawConnectionInfo, out var info))
                     throw new Exception("Received malformed connection info from the lobby.");
 
-                // TODO :
-                // loadingView.Setup("Loading game ...");
+                screen.SetStatus("Loading the world...");
                 var orchestrator = _orchestrator;
                 _loadingGame = true;
                 DisconnectFromLobby();
                 await orchestrator.gameAllocator.LoadGame(joiningLobby);
                 if (ReferenceEquals(orchestrator.activeLobby, joiningLobby))
+                {
+                    screen.SetStatus("Connecting to the game...");
                     orchestrator.gameAllocator.Connect(info, false);
+                }
             }).Forget("[LobbyView] JoinGame failed");
         }
 
-        private async Task LaunchGame(Func<LoadingView, Task> flow)
+        private async Task LaunchGame(Func<GameLoadingScreen, Task> flow)
         {
-            LoadingView loadingView = null;
-
-            // TODO : Add loading screen
+            var screen = GameLoadingScreen.Show(_lobbyManager.Theme, "Preparing the game...");
             try
             {
-                // loadingView = parentStack.Push<LoadingView>();
-                // loadingView.Setup("Allocating game ...");
-
-                await flow(loadingView);
+                await screen.WaitUntilCoveredAsync();
+                if (this && !_closingLobby)
+                    await flow(screen);
             }
             catch (Exception e)
             {
@@ -587,11 +623,12 @@ namespace DwarfSimulator.Lobby
                 Debug.LogException(e, _orchestrator.gameAllocator);
                 if (this && !_closingLobby)
                     ResetStartState();
+                GameSceneFlow.HandleLaunchFailure(screen);
             }
             finally
             {
-                // if (loadingView)
-                //     loadingView.PopMe();
+                if (this && screen)
+                    screen.Dismiss();
             }
         }
 
@@ -626,6 +663,7 @@ namespace DwarfSimulator.Lobby
             _lobby = null;
             _localPlayerId = null;
             _isPublic = false;
+            _microphoneFeature.SetActive(false);
             RefreshLobbyCode();
             RefreshOwnerControls();
             ClearPlayerEntries();
@@ -756,25 +794,11 @@ namespace DwarfSimulator.Lobby
             _lobbyConnection.OnHostChanged(_lobby, host, host.id == _lobby.localPlayer?.id);
         }
 
-#if PURR_VOICE
-        public void EnableMicrophoneFeature()
-        {
-            _microphoneFeature.SetActive(true);
-        }
-#endif
-
-        public void ToggleMicrophone()
-        {
-            _hasLocalMicEnabled = !_hasLocalMicEnabled;
-#if PURR_VOICE
-            onLocalMicEnabledChanged?.Invoke(_hasLocalMicEnabled);
-#endif
-            UpdateMicGraphics();
-        }
+        public void ToggleMicrophone() => GamePreferences.SetMicrophoneEnabled(!GamePreferences.MicrophoneEnabled);
 
         private void UpdateMicGraphics()
         {
-            _microphoneIcon.sprite = _hasLocalMicEnabled ? _microphoneOnIcon : _microphoneOffIcon;
+            _microphoneIcon.sprite = GamePreferences.MicrophoneEnabled ? _microphoneOnIcon : _microphoneOffIcon;
         }
 
         private void ResetStatusLabels()
@@ -811,6 +835,10 @@ namespace DwarfSimulator.Lobby
                 identity.skipSceneAutoSpawning = true;
                 identity.enabled = false;
             }
+            foreach (var voiceSettings in entry.GetComponentsInChildren<PlayerVoiceSettings>(true))
+                voiceSettings.enabled = false;
+            if (!entry.TryGetComponent<VoiceMouth>(out _))
+                entry.AddComponent<VoiceMouth>();
             entry.transform.localPosition = Vector3.zero + _persoOffset;
             entry.transform.localScale = _persoScale;
 

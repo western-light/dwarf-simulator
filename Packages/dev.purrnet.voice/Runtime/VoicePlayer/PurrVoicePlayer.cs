@@ -642,8 +642,12 @@ namespace PurrNet.Voice
             ApplyMicrophoneFrequency(reportedFrequency);
             _transport.Start();
 
-            if(micDevice != null)
+            if (micDevice != null)
+            {
                 micDevice.onSampleReady += OnMicrophoneData;
+                AudioDevices.onUpdate -= DrainSenderResults;
+                AudioDevices.onUpdate += DrainSenderResults;
+            }
         }
 
         private bool StartMicrophone(string context)

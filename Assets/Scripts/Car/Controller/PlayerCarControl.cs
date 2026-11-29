@@ -1,4 +1,5 @@
 ﻿using DwarfSimulator.Utils;
+using DwarfSimulator.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -45,6 +46,20 @@ namespace DwarfSimulator.Car.Controller
         private float _remoteThrottle;
         private float _remoteBrake;
         private bool _useRemoteInput;
+        private InputAction _steerLeft;
+        private InputAction _steerRight;
+        private InputAction _accelerate;
+        private InputAction _brake;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            var map = GamePreferences.Gameplay;
+            _steerLeft = map?.FindAction("SteerLeft");
+            _steerRight = map?.FindAction("SteerRight");
+            _accelerate = map?.FindAction("Throttle");
+            _brake = map?.FindAction("Brake");
+        }
 
         public bool SteerLimitByFriction
         {
@@ -143,6 +158,9 @@ namespace DwarfSimulator.Car.Controller
 
         private float GetLocalSteerInput()
         {
+            if (LocalGameplayInput.Blocked)
+                return 0f;
+
             if (_enableVirtualPad && _leftSteerButton != null && _rightSteerButton != null)
             {
                 if (_leftSteerButton.Pressed)
@@ -155,58 +173,27 @@ namespace DwarfSimulator.Car.Controller
                 }
             }
 
-            var keyboard = Keyboard.current;
-            if (keyboard == null)
-                return 0f;
-
-            if (keyboard.leftArrowKey.isPressed || keyboard.aKey.isPressed)
-            {
+            if (_steerLeft?.IsPressed() == true)
                 return -1f;
-            }
-            if (keyboard.rightArrowKey.isPressed || keyboard.dKey.isPressed)
-            {
-                return 1f;
-            }
-
-            return 0f;
+            return _steerRight?.IsPressed() == true ? 1f : 0f;
         }
 
         private float GetLocalThrottleInput()
         {
-            if (_enableVirtualPad && _throttleButton != null)
-            {
-                if (_throttleButton.Pressed)
-                {
-                    return 1f;
-                }
-            }
-
-            var keyboard = Keyboard.current;
-            if (keyboard != null && (keyboard.upArrowKey.isPressed || keyboard.wKey.isPressed || keyboard.cKey.isPressed))
-            {
+            if (LocalGameplayInput.Blocked)
+                return 0f;
+            if (_enableVirtualPad && _throttleButton != null && _throttleButton.Pressed)
                 return 1f;
-            }
-
-            return 0f;
+            return _accelerate?.IsPressed() == true ? 1f : 0f;
         }
 
         private float GetLocalBrakeInput()
         {
-            if (_enableVirtualPad && _brakeButton != null)
-            {
-                if (_brakeButton.Pressed)
-                {
-                    return 1f;
-                }
-            }
-
-            var keyboard = Keyboard.current;
-            if (keyboard != null && (keyboard.downArrowKey.isPressed || keyboard.sKey.isPressed || keyboard.xKey.isPressed))
-            {
+            if (LocalGameplayInput.Blocked)
+                return 0f;
+            if (_enableVirtualPad && _brakeButton != null && _brakeButton.Pressed)
                 return 1f;
-            }
-
-            return 0f;
+            return _brake?.IsPressed() == true ? 1f : 0f;
         }
 
         private void UpdateSteerInput()

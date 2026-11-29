@@ -238,6 +238,9 @@ namespace DwarfSimulator.Player.Interactor
 
         public void UpdateHud(string hint, Camera camera, Collider target)
         {
+            if (!_hint)
+                return;
+
             _hint.text = hint ?? "";
             bool showFrame = camera != null && target != null;
             if (showFrame)
@@ -266,7 +269,8 @@ namespace DwarfSimulator.Player.Interactor
                 }
             }
             foreach (RectTransform edge in _frame)
-                edge.gameObject.SetActive(showFrame);
+                if (edge)
+                    edge.gameObject.SetActive(showFrame);
         }
 
         private static void SetFrame(RectTransform edge, Vector2 position, Vector2 size)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using PurrNet.Logging;
 using PurrNet.Transports;
 using UnityEngine;
@@ -27,6 +28,9 @@ namespace PurrNet.Lobby
 
         [Tooltip("Optional override. Scene to return to when leaving the game; auto-resolved from the launch scene when empty.")]
         [SerializeField, PurrScene] private string _menuScene;
+
+        [Tooltip("Keep the player in the lobby when leaving or ending a game normally.")]
+        [SerializeField] private bool _returnToLobby;
 
         [Header("Reconnect (clients only)")]
         [Tooltip("How long to keep retrying after an unexpected disconnect before giving up and returning to the menu.")]
@@ -80,9 +84,13 @@ namespace PurrNet.Lobby
         /// <summary>Raised once when the session begins exiting, with the reason for the exit.</summary>
         public event Action<GameExitReason> onExiting;
 
+        /// <summary>Optional menu loader. Receives the destination scene and whether the player remains in the lobby.</summary>
+        public Func<string, bool, Task> LoadMenuAsync { private get; set; }
+
         private NetworkManager _manager;
         private ILobby _observedLobby;
         private string _gameHostId;
+        private string _gameConnection;
         private bool _exiting;
         private Coroutine _reconnectRoutine;
 
@@ -150,6 +158,8 @@ namespace PurrNet.Lobby
                 instance = null;
         }
 
+        private void OnApplicationQuit() => _exiting = true;
+
         private static SceneKey GetSceneKey(Scene scene) => scene.handle;
 
         private void ObserveLobby(ILobby lobby)
@@ -158,8 +168,8 @@ namespace PurrNet.Lobby
             if (_observedLobby == null)
                 return;
 
-            if (_observedLobby.lobbyData.TryGetData(GameStartKeys.ConnInfo, out var rawConnection) &&
-                GameStartKeys.TryReadConnectionInfo(rawConnection, out var connection))
+            if (_observedLobby.lobbyData.TryGetData(GameStartKeys.ConnInfo, out _gameConnection) &&
+                GameStartKeys.TryReadConnectionInfo(_gameConnection, out var connection))
             {
                 _gameHostId = connection.hostId;
             }
@@ -212,6 +222,8 @@ namespace PurrNet.Lobby
         /// <summary>Invoked on every client by <see cref="GameOverBroadcaster"/> when the server ends the game.</summary>
         public void GameEnded() => ExitToMenu(GameExitReason.GameOver);
 
+        public void ConnectionFailed() => ExitToMenu(GameExitReason.ConnectionLost);
+
         private void OnLobbyDestroyed()
         {
             // A kick or destroyed lobby is terminal. The game transport will also
@@ -238,7 +250,7 @@ namespace PurrNet.Lobby
 
         private void OnClientConnectionState(ConnectionState state)
         {
-            if (_exiting || state != ConnectionState.Disconnected)
+            if (_exiting || !gameObject.scene.isLoaded || state != ConnectionState.Disconnected)
                 return;
 
             if (_manager.isServer)
@@ -256,7 +268,7 @@ namespace PurrNet.Lobby
 
         private void OnServerConnectionState(ConnectionState state)
         {
-            if (_exiting || state != ConnectionState.Disconnected)
+            if (_exiting || !gameObject.scene.isLoaded || state != ConnectionState.Disconnected)
                 return;
 
             ExitToMenu(GameExitReason.ConnectionLost);
@@ -327,21 +339,40 @@ namespace PurrNet.Lobby
             try { onExiting?.Invoke(reason); }
             catch (Exception e) { Debug.LogException(e); }
 
-            bool isDedicatedServer = _manager && _manager.isServerOnly;
+            bool wasServer = _manager && _manager.isServer;
+            bool isDedicatedServer = LoadMenuAsync == null && _manager && _manager.isServerOnly;
+            var lobby = _orchestrator ? _orchestrator.activeLobby : null;
+            bool returnToLobby = _returnToLobby && reason != GameExitReason.ConnectionLost && lobby?.localPlayer != null;
 
-            if (_manager)
+            try
             {
-                if (_manager.isServer)
-                    _manager.StopServer();
-                if (_manager.isClient)
-                    _manager.StopClient();
+                if (_manager)
+                {
+                    if (_manager.clientState != ConnectionState.Disconnected &&
+                        _manager.clientState != ConnectionState.Disconnecting)
+                        _manager.StopClient();
+                    if (wasServer)
+                        _manager.StopServer();
+                }
             }
+            catch (Exception e) { PurrLogger.LogException(e, this); }
 
-            if (_orchestrator != null && _orchestrator.activeLobby != null)
+            try
             {
-                _orchestrator.activeLobby.LeaveLobby();
-                _orchestrator.activeLobby = null;
+                if (returnToLobby)
+                {
+                    _orchestrator.previousGameConnection = _gameConnection;
+                    if (wasServer && lobby.isOwner)
+                        lobby.lobbyData.RemoveData(GameStartKeys.ConnInfo);
+                    lobby.localPlayer.SetReady(false);
+                }
+                else if (lobby != null)
+                {
+                    _orchestrator.activeLobby = null;
+                    lobby.LeaveLobby();
+                }
             }
+            catch (Exception e) { PurrLogger.LogException(e, this); }
 
             if (isDedicatedServer)
             {
@@ -355,7 +386,16 @@ namespace PurrNet.Lobby
                 return;
             }
 
-            SceneManager.LoadSceneAsync(_menuScene);
+            ReturnToMenuAsync(returnToLobby).Forget("[GameSession] Return to menu failed");
+        }
+
+        private async Task ReturnToMenuAsync(bool returnToLobby)
+        {
+            if (LoadMenuAsync != null)
+                await LoadMenuAsync(_menuScene, returnToLobby);
+            else
+                await (SceneManager.LoadSceneAsync(_menuScene) ??
+                    throw new InvalidOperationException($"Could not load scene '{_menuScene}'."));
         }
     }
 }

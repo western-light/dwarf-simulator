@@ -119,12 +119,16 @@ namespace PurrNet.Lobby
             // Start window has passed.
             NetworkManager.DisableFlags();
 
-            var asyncOp = SceneManager.LoadSceneAsync(gameScene);
-            if (asyncOp == null)
+            AsyncOperation asyncOp;
+            try
+            {
+                asyncOp = SceneManager.LoadSceneAsync(gameScene) ??
+                    throw new InvalidOperationException($"Loading scene `{gameScene}` failed.");
+            }
+            catch
             {
                 NetworkManager.EnableFlags();
-                PurrLogger.LogError($"Loading scene `{gameScene}` failed.");
-                return Task.CompletedTask;
+                throw;
             }
 
             var tcs = new TaskCompletionSource<bool>();

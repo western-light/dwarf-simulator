@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using PurrNet;
 using PurrNet.Lobby;
@@ -35,6 +36,7 @@ namespace DwarfSimulator.Lobby.EOS
             {
                 serverAddress = hostId,
                 hostId = hostId,
+                connectionToken = Guid.NewGuid().ToString("N"),
             }));
         }
 

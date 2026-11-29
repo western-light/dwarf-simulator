@@ -2,6 +2,7 @@ using PurrNet;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using DwarfSimulator.UI;
 
 namespace DwarfSimulator.Player
 {
@@ -25,6 +26,8 @@ namespace DwarfSimulator.Player
         private bool _stabilized;
         private CinemachinePanTilt.ReferenceFrames _panTiltFrameBeforeLock;
 
+        public bool IsFollowingPlayer => _initialized;
+
         private void Update()
         {
             if (!isOwner)
@@ -33,10 +36,29 @@ namespace DwarfSimulator.Player
             if (!_initialized)
                 Follow();
 
-            if (_viewLocked || !_toggleViewAction.WasPressedThisFrame())
+            if (Cursor.lockState == CursorLockMode.None && Mouse.current?.leftButton.wasPressedThisFrame == true)
+                TryCaptureCursor();
+
+            if (_viewLocked || LocalGameplayInput.Blocked || !_toggleViewAction.WasPressedThisFrame())
                 return;
 
             Activate(_activeCamera == _fpsCamera ? _tpsCamera : _fpsCamera);
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused && _initialized)
+                TryCaptureCursor();
+        }
+
+        public bool TryCaptureCursor()
+        {
+            if (!isOwner || LocalGameplayInput.Blocked)
+                return false;
+
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            return true;
         }
 
         protected override void OnDespawned()
@@ -133,14 +155,29 @@ namespace DwarfSimulator.Player
             _fpsCamera = _fpsPanTilt.VirtualCamera as CinemachineCamera;
             _tpsCamera = FindAnyObjectByType<CinemachineOrbitalFollow>().VirtualCamera as CinemachineCamera;
 
+            _fpsCamera.GetComponent<CinemachineInputAxisController>().ReadControlValueOverride = ReadCameraInput;
+            _tpsCamera.GetComponent<CinemachineInputAxisController>().ReadControlValueOverride = ReadCameraInput;
             _fpsCamera.Target.TrackingTarget = cameraPos;
             _tpsCamera.Target.TrackingTarget = cameraPos;
             Activate(_fpsCamera);
 
-            _toggleViewAction = InputSystem.actions.FindAction("ToggleView");
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            _toggleViewAction = GamePreferences.Gameplay.FindAction("ToggleView");
+            TryCaptureCursor();
             _initialized = true;
+        }
+
+        private static float ReadCameraInput(InputAction action, IInputAxisOwner.AxisDescriptor.Hints hint,
+            Object context, CinemachineInputAxisController.Reader.ControlValueReader read)
+        {
+            if (LocalGameplayInput.Blocked)
+                return 0f;
+
+            float value = read(action, hint, context, null);
+            // Pointer delta is measured across the frame. Cinemachine's axis driver applies delta time.
+            return action.activeControl?.device is Pointer pointer &&
+                action.activeControl == pointer.delta && Time.unscaledDeltaTime > 0f
+                ? value / Time.unscaledDeltaTime
+                : value;
         }
     }
 }

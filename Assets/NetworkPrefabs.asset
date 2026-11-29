@@ -55,3 +55,7 @@ MonoBehaviour:
     prefab: {fileID: 6420314528350420660, guid: b9bc37dedb097e81c9aa0ce811a0b880, type: 3}
     pooled: 0
     warmupCount: 5
+  - guid: b5078986377850d4894ca716e8cb2412
+    prefab: {fileID: 6068240386898715483, guid: b5078986377850d4894ca716e8cb2412, type: 3}
+    pooled: 0
+    warmupCount: 5

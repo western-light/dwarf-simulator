@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using TMPro;
 using PurrNet.Lobby;
 using PurrNet.UI;
 using Unity.Cinemachine;
+using DwarfSimulator.UI;
 
 namespace DwarfSimulator.Lobby
 {
@@ -14,6 +16,8 @@ namespace DwarfSimulator.Lobby
     {
         [SerializeField] private GameOrchestrator _orchestrator;
         [SerializeField] private ViewStack _stack;
+        [SerializeField] private MenuTheme _menuTheme;
+        [SerializeField] private RectTransform _settingsBoard;
 
         [SerializeField] private GameObject _mainMenuContent;
         [SerializeField] private GameObject _joinMenuContent;
@@ -39,12 +43,28 @@ namespace DwarfSimulator.Lobby
         private MatchmakingProvider _matchMakingProvider;
         private Task _initializationTask;
         private bool _lobbyOperationInProgress;
+        private GameSettingsPanel _settings;
+        private bool _settingsOpen;
+        private float _settingsReturnPosition;
 
+        internal MenuTheme Theme => _menuTheme;
+        internal bool IsMovingToLobby => lobbyView.lobby != null &&
+            !Mathf.Approximately(_splineDolly.CameraPosition, _dollyDotLobby);
 
         void Awake()
         {
+            _orchestrator.Activate();
+            lobbyView = GetComponent<LobbyView>();
             _cameraTargetPosition = _dollyDotMain;
             showMainMenu();
+            if (_menuTheme && _settingsBoard)
+            {
+                _settings = GameSettingsPanel.ShowOnBoard(_settingsBoard, _menuTheme, GetComponent<AudioSource>(), () =>
+                {
+                    _settingsOpen = false;
+                    _cameraTargetPosition = _settingsReturnPosition;
+                }, () => BackInput.TryConsume());
+            }
         }
 
         private void Start()
@@ -54,6 +74,9 @@ namespace DwarfSimulator.Lobby
 
         private void OnDestroy()
         {
+            if (_settings)
+                Destroy(_settings.gameObject);
+
             UnsubscribeExternalJoin();
             if (_codeField)
                 _codeField.onSubmit.RemoveListener(OnCodeSubmit);
@@ -72,8 +95,6 @@ namespace DwarfSimulator.Lobby
             _codeField.text = "";
             _codeField.ActivateInputField();
             _codeField.onSubmit.AddListener(OnCodeSubmit);
-
-            lobbyView = gameObject.GetComponent<LobbyView>();
 
             if (_matchMakingProvider)
             {
@@ -101,9 +122,11 @@ namespace DwarfSimulator.Lobby
 
         private async Task InitializeProvidersAsync()
         {
+            bool returningFromGame = _orchestrator.lastExitReason != GameExitReason.None;
             if (_orchestrator.sessionProvider)
             {
-                await _orchestrator.sessionProvider.Login(_stack);
+                if (!returningFromGame || !_orchestrator.sessionProvider.isLoggedIn)
+                    await _orchestrator.sessionProvider.Login(_stack);
                 if (!_orchestrator.sessionProvider.isLoggedIn)
                     throw new InvalidOperationException(
                         $"Session provider '{_orchestrator.sessionProvider.name}' did not produce a logged-in EOS user.");
@@ -118,15 +141,24 @@ namespace DwarfSimulator.Lobby
             if (_orchestrator.gameAllocator)
                 await _orchestrator.gameAllocator.Initialize();
 
-            if (this)
-                SubscribeExternalJoin();
+            if (!this)
+                return;
 
-            // _stack.Push<MainMenuView>().Setup(this, _orchestrator);
+            SubscribeExternalJoin();
+            if (returningFromGame && _orchestrator.activeLobby?.localPlayer != null)
+                lobbyView.Setup(_orchestrator.activeLobby, _orchestrator, _orchestrator.previousGameConnection);
+            if (_orchestrator.lastExitReason == GameExitReason.ConnectionLost)
+                Toaster.PushError("Connection lost", "Could not connect to the game.");
+            _orchestrator.lastExitReason = GameExitReason.None;
+            _orchestrator.previousGameConnection = null;
         }
 
         // Update is called once per frame
         void Update()
         {
+            if (_settingsOpen && !GameLoadingScreen.Current && BackInput.WasBackPressed() && BackInput.TryConsume())
+                _settings.Back();
+
             _splineDolly.CameraPosition = Mathf.MoveTowards(
                 _splineDolly.CameraPosition,
                 _cameraTargetPosition,
@@ -162,16 +194,35 @@ namespace DwarfSimulator.Lobby
 
         public void GoToSettings()
         {
+            if (!_settings || _settingsOpen)
+                return;
+
+            _settingsReturnPosition = _cameraTargetPosition;
             _cameraTargetPosition = _dollyDotSettings;
+            _settingsOpen = true;
+            _settings.FocusBoard();
+        }
+
+        public void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         public void GoToMainMenu()
         {
+            if (_settingsOpen)
+                _settings.Close();
             _cameraTargetPosition = _dollyDotMain;
         }
 
         public void GoToLobby()
         {
+            if (_settingsOpen)
+                _settings.Close();
             _cameraTargetPosition = _dollyDotLobby;
         }
 
@@ -409,33 +460,30 @@ namespace DwarfSimulator.Lobby
         private async Task StartGameFromMatch(MatchResult result)
         {
             _orchestrator.activeLobby = null;
-            // TODO :
-            // var loadingView = parentStack.ReplaceOrPush<LoadingView>(this);
+            var allocator = _orchestrator.gameAllocator;
+            var screen = GameLoadingScreen.Show(_menuTheme, "Preparing the game...");
 
             try
             {
-                // loadingView.Setup("Allocating game...");
-
-                var response = await _orchestrator.gameAllocator.AllocateGame(result);
+                await screen.WaitUntilCoveredAsync();
+                var response = await allocator.AllocateGame(result);
 
                 if (!response.success)
                     throw new Exception(response.error);
 
-                // loadingView.Setup("Loading game...");
-                await _orchestrator.gameAllocator.LoadGame(result);
-
-                _orchestrator.gameAllocator.Connect(response.connection, result.isHost);
+                screen.SetStatus("Loading the world...");
+                await allocator.LoadGame(result);
+                if (!GameSession.TryGet(SceneManager.GetActiveScene(), out var session) || !session.isExiting)
+                {
+                    screen.SetStatus("Connecting to the game...");
+                    allocator.Connect(response.connection, result.isHost);
+                }
             }
             catch (Exception e)
             {
                 Toaster.PushError("Failed to start game", e);
-                if (_orchestrator.gameAllocator)
-                    Debug.LogException(e, _orchestrator.gameAllocator);
-            }
-            finally
-            {
-                // if (loadingView)
-                //     loadingView.PopMe();
+                Debug.LogException(e, allocator);
+                GameSceneFlow.HandleLaunchFailure(screen);
             }
         }
 

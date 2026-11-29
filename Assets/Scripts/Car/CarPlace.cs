@@ -5,6 +5,7 @@ using PurrNet;
 using PurrNet.Packing;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using DwarfSimulator.UI;
 
 namespace DwarfSimulator.Car
 {
@@ -216,7 +217,7 @@ namespace DwarfSimulator.Car
             if (!onTop && !onBottom && !onPassenger)
                 return;
 
-            if (_leaveAction.WasPressedThisFrame())
+            if (!LocalGameplayInput.Blocked && _leaveAction.WasPressedThisFrame())
             {
                 LeaveSeatRpc();
                 return;
@@ -227,8 +228,8 @@ namespace DwarfSimulator.Car
 
             Player.Player localPlayer = onTop ? _occupants[SeatAssignments.TopSeat]
                 : _occupants[SeatAssignments.BottomSeat];
-            bool menuOpen = localPlayer.TryGetComponent(out Player.PlayerInteract interaction) &&
-                            interaction.IsInteractionOpen;
+            bool menuOpen = LocalGameplayInput.Blocked ||
+                            (localPlayer.TryGetComponent(out Player.PlayerInteract interaction) && interaction.IsInteractionOpen);
             (float steer, float throttle, float brake) input = (
                 onTop && !menuOpen ? _driver.ReadSteerInput() : 0f,
                 onBottom && !menuOpen ? _driver.ReadThrottleInput() : 0f,

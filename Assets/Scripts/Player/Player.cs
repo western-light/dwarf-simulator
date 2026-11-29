@@ -1,6 +1,7 @@
 using PurrNet;
 using UnityEngine;
 using DwarfSimulator.Player.Interactor;
+using DwarfSimulator.UI;
 
 namespace DwarfSimulator.Player
 {
@@ -51,7 +52,10 @@ namespace DwarfSimulator.Player
             base.OnSpawned();
 
             if (isOwner)
+            {
+                GamePreferences.Gameplay?.Enable();
                 _customisation.value = PlayerCustomisationLoader.LoadLocal();
+            }
 
             _customisation.onChanged += ApplyCustomisation;
             ApplyCustomisation(_customisation.value);

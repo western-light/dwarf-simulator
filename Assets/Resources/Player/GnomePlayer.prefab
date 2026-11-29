@@ -133,6 +133,24 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5e717039dc5ab6383382cd9366c09d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7772945992948341324}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5e717039dc5ab6383382cd9366c09d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2384043850720720317}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5e717039dc5ab6383382cd9366c09d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8242378694265917861}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5e717039dc5ab6383382cd9366c09d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1222620406196553014}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5e717039dc5ab6383382cd9366c09d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8828627532012980730}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5e717039dc5ab6383382cd9366c09d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8607449363470574266}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5a5e717039dc5ab6383382cd9366c09d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6138262339810836373}
   m_SourcePrefab: {fileID: 100100000, guid: 5a5e717039dc5ab6383382cd9366c09d, type: 3}
 --- !u!4 &2737815149544001521 stripped
 Transform:
@@ -240,11 +258,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0efea702ca965d15bb163b8e18c21d59, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Player::DwarfSimulator.Player.PlayerCustomisationLoader
-  _colorValues: []
   _bodyForColor: {fileID: 0}
   _beardValues: []
+  _browsValues: []
+  _eyesValues: []
   _hairValues: []
-  _capeValues: []
+  _hatValues: []
+  _noseValues: []
+  _shoesValues: []
 --- !u!114 &8513494744969507227
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -308,6 +329,7 @@ MonoBehaviour:
   modelPrefab: {fileID: 0}
   modelScale: 1
   modelYaw: 0
+  seatedPreview: 0
   visibleParts:
   - Beard_Short
   - Brows_Bushy
@@ -325,6 +347,7 @@ MonoBehaviour:
   footLift: 0.07
   upperBodySway: 2.5
   turnCounterRotation: 12
+  armStretchLimit: 12
   groundCheckDistance: 0.35
   slopeFittingSpeed: 8
   maxSlopeTilt: 25
@@ -370,3 +393,197 @@ MonoBehaviour:
   interactDistance: 5
   holdDuration: 0.35
   screenTolerance: 0.22
+--- !u!82 &2384043850720720317
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3365733683472405835}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 0
+  MinDistance: 3
+  MaxDistance: 28
+  Pan2D: 0
+  rolloffMode: 1
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &8242378694265917861
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3365733683472405835}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61a9f7d7a2c544c5af6765bb9ab264c0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: DwarfSimulator.Player::DwarfSimulator.Player.ConfiguredVoiceInput
+--- !u!114 &1222620406196553014
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3365733683472405835}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ce79d01f8b587b449032b277322d8bb, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: PurrVoice.Runtime::PurrNet.Voice.AudioSourceVoiceProvider
+  _audioSource: {fileID: 2384043850720720317}
+  _preBufferSeconds: 0.2
+  _bufferCapacitySeconds: 1
+--- !u!114 &8828627532012980730
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3365733683472405835}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12cf33844d765b246855f943e21c97ea, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: PurrVoice.Runtime::PurrNet.Voice.PurrVoicePlayer
+  _networkRules: {fileID: 0}
+  _visitiblityRules: {fileID: 0}
+  _isSetup: 0
+  _prefabId: -2147483648
+  _hasPrefabScope: 0
+  _prefabScope: 0
+  _componentIndex: -2147483648
+  _shouldBePooled: 0
+  _parent: {fileID: 0}
+  _invertedPathToNearestParent:
+  _directChildren: []
+  _audioFilters:
+    _ownerAuth: 0
+    _filters: []
+  _preFilterAmplification: 1
+  _postFilterAmplification: 1
+  _useThreadedFilterProcessing: 1
+  _visualAmplitudeScale: 3
+  _visualTimeScale: 1
+  _inputProvider: {fileID: 8242378694265917861}
+  _outputProvider: {fileID: 1222620406196553014}
+  _codecSettings: {fileID: 11400000, guid: 9db4995a24bef654396e3a54d1a3cae0, type: 2}
+  muted: 1
+  _enableLocalPlayback: 0
+  _localOutputProvider: {fileID: 0}
+  _silenceSuppression:
+    enabled: 1
+    peakThreshold: 0.005
+    hangoverChunks: 10
+  _currentDevice:
+--- !u!114 &8607449363470574266
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3365733683472405835}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01796df03c994b0a92bb7c4e09722e16, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: DwarfSimulator.Player::DwarfSimulator.Player.PlayerVoiceSettings
+  _voice: {fileID: 8828627532012980730}
+  _input: {fileID: 8242378694265917861}
+  _audio: {fileID: 2384043850720720317}
+--- !u!114 &6138262339810836373
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3365733683472405835}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dbc1c9e77d64e06ba21d2c03ee2d430, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: DwarfSimulator.Player::DwarfSimulator.Player.VoiceMouth
+  _voice: {fileID: 8828627532012980730}

@@ -2,6 +2,7 @@ using DwarfSimulator.Player.Interactor;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using DwarfSimulator.UI;
 
 namespace DwarfSimulator.Player
 {
@@ -65,6 +66,8 @@ namespace DwarfSimulator.Player
                 return;
             }
             _ownedLastFrame = true;
+            if (LocalGameplayInput.Blocked)
+                return;
             if (_ui == null)
                 _ui = FindAnyObjectByType<InteractorUI>();
             if (_ui == null)
@@ -314,6 +317,17 @@ namespace DwarfSimulator.Player
             if (_ownedLastFrame && _ui != null)
                 _ui.UpdateHud(null, null, null);
             _ownedLastFrame = false;
+        }
+
+        public void CloseForPause()
+        {
+            if (!_player.isOwner)
+                return;
+
+            _pressPending = false;
+            CloseInteraction();
+            if (_ui != null)
+                _ui.UpdateHud(null, null, null);
         }
 
         private void CloseInteraction()
