@@ -226,6 +226,43 @@ namespace DwarfSimulator.Tests
             Assert.IsFalse(full.TryAssign(_outsider, true, out _));
             Assert.IsFalse(full.TryAssign(_outsider, false, out _));
         }
+
+        [Test]
+        public void PassengersFillFreeSeatsAndRespectAvailableSeatCount()
+        {
+            var seats = new CarPlace.SeatAssignments { Top = _first, Bottom = _second };
+            Assert.IsFalse(seats.TryAssignPassenger(_outsider, 0, out _));
+            Assert.IsTrue(seats.TryAssignPassenger(_outsider, 1, out var withOne));
+            Assert.AreEqual(_outsider, withOne.Passenger1);
+            Assert.IsFalse(withOne.TryAssignPassenger(new PlayerID(4, false), 1, out _));
+            Assert.IsFalse(withOne.TryAssignPassenger(_outsider, 2, out _));
+            Assert.IsTrue(withOne.TryAssignPassenger(new PlayerID(4, false), 2, out var withTwo));
+            Assert.AreEqual(new PlayerID(4, false), withTwo.Passenger2);
+            Assert.IsFalse(withTwo.HasFreePassengerSeat(2));
+        }
+
+        [Test]
+        public void MovingBetweenDrivingSeatAndPassengerSeatVacatesThePreviousOne()
+        {
+            var seats = new CarPlace.SeatAssignments { Top = _first };
+            Assert.IsTrue(seats.TryAssignPassenger(_first, 2, out var passenger));
+            Assert.IsNull(passenger.Top);
+            Assert.AreEqual(_first, passenger.Passenger1);
+            Assert.IsTrue(passenger.TryAssign(_first, false, out var driver));
+            Assert.IsNull(driver.Passenger1);
+            Assert.AreEqual(_first, driver.Bottom);
+        }
+
+        [Test]
+        public void LeavingClearsPassengerSeatAndSwapRequest()
+        {
+            var seats = new CarPlace.SeatAssignments { Top = _first, Passenger2 = _outsider, SwapRequester = _first };
+            Assert.IsTrue(seats.Contains(_outsider));
+            var left = seats.Without(_outsider);
+            Assert.IsFalse(left.Contains(_outsider));
+            Assert.IsNull(left.SwapRequester);
+            Assert.AreEqual(_first, left.Top);
+        }
     }
 
     public class RagdollRecoveryTests

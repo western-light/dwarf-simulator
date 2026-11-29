@@ -1,3 +1,4 @@
+using System;
 using DwarfSimulator.Car.Controller;
 using DwarfSimulator.Player.Interactor;
 using PurrNet;
@@ -14,7 +15,79 @@ namespace DwarfSimulator.Car
         {
             public PlayerID? Top;
             public PlayerID? Bottom;
+            public PlayerID? Passenger1;
+            public PlayerID? Passenger2;
             public PlayerID? SwapRequester;
+
+            public const int TopSeat = 0;
+            public const int BottomSeat = 1;
+            public const int FirstPassengerSeat = 2;
+            public const int PassengerCapacity = 2;
+            public const int SeatCount = FirstPassengerSeat + PassengerCapacity;
+
+            public PlayerID? Occupant(int seat)
+            {
+                switch (seat)
+                {
+                    case TopSeat: return Top;
+                    case BottomSeat: return Bottom;
+                    case FirstPassengerSeat: return Passenger1;
+                    case FirstPassengerSeat + 1: return Passenger2;
+                    default: return null;
+                }
+            }
+
+            public void SetOccupant(int seat, PlayerID? player)
+            {
+                switch (seat)
+                {
+                    case TopSeat: Top = player; break;
+                    case BottomSeat: Bottom = player; break;
+                    case FirstPassengerSeat: Passenger1 = player; break;
+                    case FirstPassengerSeat + 1: Passenger2 = player; break;
+                }
+            }
+
+            public bool IsPassenger(PlayerID player) => Passenger1 == player || Passenger2 == player;
+
+            public bool Contains(PlayerID player) => Top == player || Bottom == player || IsPassenger(player);
+
+            public SeatAssignments Without(PlayerID player)
+            {
+                SeatAssignments result = this;
+                for (int seat = 0; seat < SeatCount; seat++)
+                    if (result.Occupant(seat) == player)
+                        result.SetOccupant(seat, null);
+                result.SwapRequester = null;
+                return result;
+            }
+
+            public bool HasFreePassengerSeat(int availableSeats)
+            {
+                return FirstFreePassengerSeat(availableSeats) >= 0;
+            }
+
+            private int FirstFreePassengerSeat(int availableSeats)
+            {
+                for (int i = 0; i < Math.Min(availableSeats, PassengerCapacity); i++)
+                    if (!Occupant(FirstPassengerSeat + i).HasValue)
+                        return FirstPassengerSeat + i;
+                return -1;
+            }
+
+            public bool TryAssignPassenger(PlayerID player, int availableSeats, out SeatAssignments result)
+            {
+                result = this;
+                if (IsPassenger(player))
+                    return false;
+                int seat = FirstFreePassengerSeat(availableSeats);
+                if (seat < 0)
+                    return false;
+
+                result = Without(player);
+                result.SetOccupant(seat, player);
+                return true;
+            }
 
             public bool IsSwap(PlayerID player, bool onTop)
             {
@@ -31,6 +104,11 @@ namespace DwarfSimulator.Car
                 PlayerID? source = onTop ? Bottom : Top;
                 if (destination == player || (destination.HasValue && source != player))
                     return false;
+
+                if (Passenger1 == player)
+                    result.Passenger1 = null;
+                if (Passenger2 == player)
+                    result.Passenger2 = null;
 
                 if (onTop)
                 {
@@ -50,6 +128,7 @@ namespace DwarfSimulator.Car
 
         [SerializeField] private Transform top;
         [SerializeField] private Transform bottom;
+        [SerializeField] private Transform[] passengers;
         [SerializeField] private float exitDistance = 2.2f;
         [SerializeField, Min(1f)] private float blackoutSeconds = 90f;
         [SerializeField, Min(1f)] private float recoverySeconds = 30f;
@@ -59,8 +138,8 @@ namespace DwarfSimulator.Car
         private readonly SyncVar<float> _throttle = new();
         private readonly SyncVar<float> _brake = new();
 
-        private Player.Player _topPlayer;
-        private Player.Player _bottomPlayer;
+        private readonly Player.Player[] _occupants = new Player.Player[SeatAssignments.SeatCount];
+        private readonly Player.Player[] _resolved = new Player.Player[SeatAssignments.SeatCount];
         private bool _inputNeedsSending = true;
         private CarControllerBase _car;
         private PlayerCarControl _driver;
@@ -93,10 +172,11 @@ namespace DwarfSimulator.Car
         protected override void OnDespawned()
         {
             _seats.onChanged -= OnAssignmentsChanged;
-            OnSeatChanged(_topPlayer, null, top);
-            OnSeatChanged(_bottomPlayer, null, bottom);
-            _topPlayer = null;
-            _bottomPlayer = null;
+            for (int seat = 0; seat < _occupants.Length; seat++)
+            {
+                OnSeatChanged(_occupants[seat], null, SeatTransform(seat));
+                _occupants[seat] = null;
+            }
             base.OnDespawned();
         }
 
@@ -128,9 +208,12 @@ namespace DwarfSimulator.Car
             }
             _cockpit.SetInputs(visualSteer, visualThrottle, visualBrake);
 
-            bool onTop = _topPlayer != null && _topPlayer.isOwner;
-            bool onBottom = _bottomPlayer != null && _bottomPlayer.isOwner;
-            if (!onTop && !onBottom)
+            bool onTop = IsLocalOccupant(SeatAssignments.TopSeat);
+            bool onBottom = IsLocalOccupant(SeatAssignments.BottomSeat);
+            bool onPassenger = false;
+            for (int seat = SeatAssignments.FirstPassengerSeat; seat < SeatAssignments.SeatCount; seat++)
+                onPassenger |= IsLocalOccupant(seat);
+            if (!onTop && !onBottom && !onPassenger)
                 return;
 
             if (_leaveAction.WasPressedThisFrame())
@@ -139,7 +222,11 @@ namespace DwarfSimulator.Car
                 return;
             }
 
-            Player.Player localPlayer = onTop ? _topPlayer : _bottomPlayer;
+            if (!onTop && !onBottom)
+                return;
+
+            Player.Player localPlayer = onTop ? _occupants[SeatAssignments.TopSeat]
+                : _occupants[SeatAssignments.BottomSeat];
             bool menuOpen = localPlayer.TryGetComponent(out Player.PlayerInteract interaction) &&
                             interaction.IsInteractionOpen;
             (float steer, float throttle, float brake) input = (
@@ -167,14 +254,26 @@ namespace DwarfSimulator.Car
                 RequestSeatRpc(false);
         }
 
+        public void PlacePassenger(Player.Player player)
+        {
+            if (player.isOwner)
+                RequestPassengerSeatRpc();
+        }
+
         public string UnavailableReason(int choiceIndex, Player.Player player)
         {
             if (!isSpawned)
                 return "interaction indisponible";
-            if (choiceIndex < 0 || choiceIndex > 1)
+            if (choiceIndex < 0 || choiceIndex > 2)
                 return "interaction indisponible";
             PlayerID? owner = player != null ? player.owner : null;
             SeatAssignments seats = _seats.value;
+            if (choiceIndex == 2)
+            {
+                if (owner.HasValue && seats.IsPassenger(owner.Value))
+                    return "place actuelle";
+                return seats.HasFreePassengerSeat(PassengerSeatCount) ? null : "voiture pleine";
+            }
             PlayerID? seat = choiceIndex == 0 ? seats.Top : seats.Bottom;
             PlayerID? otherSeat = choiceIndex == 0 ? seats.Bottom : seats.Top;
             if (owner.HasValue && seat == owner)
@@ -209,27 +308,50 @@ namespace DwarfSimulator.Car
             ReconcileSeats();
         }
 
+        private int PassengerSeatCount =>
+            passengers != null ? Mathf.Min(passengers.Length, SeatAssignments.PassengerCapacity) : 0;
+
+        private Transform SeatTransform(int seat)
+        {
+            if (seat == SeatAssignments.TopSeat)
+                return top;
+            if (seat == SeatAssignments.BottomSeat)
+                return bottom;
+            int index = seat - SeatAssignments.FirstPassengerSeat;
+            return index >= 0 && index < PassengerSeatCount ? passengers[index] : null;
+        }
+
+        private bool IsLocalOccupant(int seat)
+        {
+            return _occupants[seat] != null && _occupants[seat].isOwner;
+        }
+
         private void ReconcileSeats()
         {
             SeatAssignments seats = _seats.value;
-            Player.Player newTop = ResolvePlayer(seats.Top);
-            Player.Player newBottom = ResolvePlayer(seats.Bottom);
-            if (newTop == _topPlayer && newBottom == _bottomPlayer)
+            bool changed = false;
+            for (int seat = 0; seat < _resolved.Length; seat++)
+            {
+                _resolved[seat] = SeatTransform(seat) != null ? ResolvePlayer(seats.Occupant(seat)) : null;
+                changed |= _resolved[seat] != _occupants[seat];
+            }
+            if (!changed)
                 return;
 
-            Player.Player oldTop = _topPlayer;
-            Player.Player oldBottom = _bottomPlayer;
-            _topPlayer = newTop;
-            _bottomPlayer = newBottom;
+            Player.Player[] previous = (Player.Player[])_occupants.Clone();
+            Array.Copy(_resolved, _occupants, _occupants.Length);
 
-            if (oldTop != null && oldTop != newTop && oldTop != newBottom)
-                OnSeatChanged(oldTop, null, top);
-            if (oldBottom != null && oldBottom != newTop && oldBottom != newBottom)
-                OnSeatChanged(oldBottom, null, bottom);
-            if (newTop != null && newTop != oldTop)
-                OnSeatChanged(null, newTop, top);
-            if (newBottom != null && newBottom != oldBottom)
-                OnSeatChanged(null, newBottom, bottom);
+            for (int seat = 0; seat < _occupants.Length; seat++)
+            {
+                Player.Player old = previous[seat];
+                if (old != null && Array.IndexOf(_occupants, old) < 0)
+                    OnSeatChanged(old, null, SeatTransform(seat));
+            }
+            for (int seat = 0; seat < _occupants.Length; seat++)
+            {
+                if (_occupants[seat] != null && _occupants[seat] != previous[seat])
+                    OnSeatChanged(null, _occupants[seat], SeatTransform(seat));
+            }
             _inputNeedsSending = true;
         }
 
@@ -243,14 +365,11 @@ namespace DwarfSimulator.Car
         {
             SeatAssignments seats = _seats.value;
             bool changed = false;
-            if (seats.Top.HasValue && _topPlayer == null)
+            for (int seat = 0; seat < _occupants.Length; seat++)
             {
-                seats.Top = null;
-                changed = true;
-            }
-            if (seats.Bottom.HasValue && _bottomPlayer == null)
-            {
-                seats.Bottom = null;
+                if (!seats.Occupant(seat).HasValue || _occupants[seat] != null)
+                    continue;
+                seats.SetOccupant(seat, null);
                 changed = true;
             }
             if (changed)
@@ -264,7 +383,8 @@ namespace DwarfSimulator.Car
         {
             if (oldPlayer != null && oldPlayer.Seat == seat)
             {
-                oldPlayer.GetOut(transform.position - transform.right * exitDistance + Vector3.up * 0.5f,
+                float side = transform.InverseTransformPoint(seat.position).x >= 0f ? 1f : -1f;
+                oldPlayer.GetOut(transform.position + transform.right * (side * exitDistance) + Vector3.up * 0.5f,
                     Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
                 if (oldPlayer.isOwner)
                 {
@@ -276,19 +396,22 @@ namespace DwarfSimulator.Car
 
             if (newPlayer != null)
             {
-                newPlayer.SitIn(seat, GetComponent<Interactable>(), seat == top ? "Direction" : "Pedales");
+                string description = seat == top ? "Direction" : seat == bottom ? "Pedales" : "Passager";
+                newPlayer.SitIn(seat, GetComponent<Interactable>(), description);
                 if (seat == top)
                     newPlayer.SetLimbTargets(_cockpit.LeftGrip, _cockpit.RightGrip, null, null);
-                else
+                else if (seat == bottom)
                     newPlayer.SetLimbTargets(null, null, _cockpit.BrakeFoot, _cockpit.ThrottleFoot);
+                else
+                    newPlayer.SetLimbTargets(null, null, null, null);
                 if (newPlayer.isOwner)
                     DriverVision.SetDriving(seat == top, blackoutSeconds, recoverySeconds);
                 if (newPlayer.isOwner && newPlayer.TryGetComponent(out Player.CameraSync newCamera))
                 {
-                    if (seat == bottom)
-                        newCamera.LockFirstPersonStabilized(seat);
-                    else
+                    if (seat == top)
                         newCamera.LockThirdPerson();
+                    else
+                        newCamera.LockFirstPersonStabilized(seat);
                 }
             }
         }
@@ -332,35 +455,63 @@ namespace DwarfSimulator.Car
                     return;
                 }
             }
-            bool alreadySeatedHere = seats.Top == info.sender || seats.Bottom == info.sender;
-            if (!alreadySeatedHere)
-            {
-                if (player.IsSeated)
-                {
-                    SeatRequestFailed(info.sender, "Vous etes deja assis");
-                    return;
-                }
-                var interaction = player.GetComponent<Player.PlayerInteract>();
-                if (interaction == null)
-                {
-                    Debug.LogError("Cannot validate a seat request without a player interaction component.", this);
-                    SeatRequestFailed(info.sender, "Interaction indisponible");
-                    return;
-                }
-                if (!TryGetInteractionDistance(player.transform.position + Vector3.up * 0.8f, out float distance))
-                {
-                    Debug.LogError("Cannot validate a seat request without an active car collider.", this);
-                    SeatRequestFailed(info.sender, "Interaction indisponible");
-                    return;
-                }
-                if (distance > interaction.InteractDistance)
-                {
-                    SeatRequestFailed(info.sender, "Trop loin");
-                    return;
-                }
-            }
+            if (!seats.Contains(info.sender) && !CanEnter(info.sender, player))
+                return;
 
             _seats.value = updated;
+        }
+
+        [ServerRpc(requireOwnership: false)]
+        private void RequestPassengerSeatRpc(RPCInfo info = default)
+        {
+            if (!Player.Player.TryGetPlayer(info.sender, out var player))
+            {
+                SeatRequestFailed(info.sender, "Joueur indisponible");
+                return;
+            }
+            SeatAssignments seats = _seats.value;
+            if (seats.IsPassenger(info.sender))
+            {
+                SeatRequestFailed(info.sender, "Vous etes deja passager");
+                return;
+            }
+            if (!seats.TryAssignPassenger(info.sender, PassengerSeatCount, out SeatAssignments updated))
+            {
+                SeatRequestFailed(info.sender, "Aucune place passager libre");
+                return;
+            }
+            if (!seats.Contains(info.sender) && !CanEnter(info.sender, player))
+                return;
+
+            _seats.value = updated;
+        }
+
+        private bool CanEnter(PlayerID sender, Player.Player player)
+        {
+            if (player.IsSeated)
+            {
+                SeatRequestFailed(sender, "Vous etes deja assis");
+                return false;
+            }
+            var interaction = player.GetComponent<Player.PlayerInteract>();
+            if (interaction == null)
+            {
+                Debug.LogError("Cannot validate a seat request without a player interaction component.", this);
+                SeatRequestFailed(sender, "Interaction indisponible");
+                return false;
+            }
+            if (!TryGetInteractionDistance(player.transform.position + Vector3.up * 0.8f, out float distance))
+            {
+                Debug.LogError("Cannot validate a seat request without an active car collider.", this);
+                SeatRequestFailed(sender, "Interaction indisponible");
+                return false;
+            }
+            if (distance > interaction.InteractDistance)
+            {
+                SeatRequestFailed(sender, "Trop loin");
+                return false;
+            }
+            return true;
         }
 
         private bool TryGetInteractionDistance(Vector3 origin, out float distance)
@@ -393,14 +544,9 @@ namespace DwarfSimulator.Car
         private void LeaveSeatRpc(RPCInfo info = default)
         {
             SeatAssignments seats = _seats.value;
-            if (seats.Top == info.sender)
-                seats.Top = null;
-            else if (seats.Bottom == info.sender)
-                seats.Bottom = null;
-            else
+            if (!seats.Contains(info.sender))
                 return;
-            seats.SwapRequester = null;
-            _seats.value = seats;
+            _seats.value = seats.Without(info.sender);
         }
 
         [ServerRpc(requireOwnership: false)]

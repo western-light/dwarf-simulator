@@ -57,6 +57,8 @@ namespace DwarfSimulator.Car.Controller
 
         public float SuspensionLength => _suspensionStroke - _suspensionCompression;
 
+        public float WorldRadius => _radius * Mathf.Abs(transform.lossyScale.y);
+
         public float SuspensionStroke
         {
             get => _suspensionStroke;
@@ -141,7 +143,7 @@ namespace DwarfSimulator.Car.Controller
             Gizmos.DrawLine(transform.position, Center);
 
             var originalMat = Gizmos.matrix;
-            Gizmos.matrix = Matrix4x4.TRS(Center, Rotation, transform.lossyScale);
+            Gizmos.matrix = Matrix4x4.TRS(Center, Rotation, Vector3.one);
 
             switch (_hitDetectionType)
             {
@@ -150,7 +152,7 @@ namespace DwarfSimulator.Car.Controller
                     break;
 
                 case HitDetectionType.Sphere:
-                    Gizmos.DrawWireSphere(Vector3.zero, _radius);
+                    Gizmos.DrawWireSphere(Vector3.zero, WorldRadius);
                     break;
             }
 
@@ -179,8 +181,8 @@ namespace DwarfSimulator.Car.Controller
         {
             return new Vector3(
                 0f,
-                Mathf.Sin(angleInRadian) * _radius,
-                -Mathf.Cos(angleInRadian) * _radius);
+                Mathf.Sin(angleInRadian) * WorldRadius,
+                -Mathf.Cos(angleInRadian) * WorldRadius);
         }
         
         private void CheckGrounded()
@@ -192,18 +194,18 @@ namespace DwarfSimulator.Car.Controller
                         transform.position,
                         -transform.up,
                         out _hitInfo,
-                        _suspensionStroke + _radius * Mathf.Cos(_camberAngle * Mathf.Deg2Rad),
+                        _suspensionStroke + WorldRadius * Mathf.Cos(_camberAngle * Mathf.Deg2Rad),
                         _layerMask,
                         _queryTriggerInteraction);
                     break;
 
                 case HitDetectionType.Sphere:
                     _grounded = Physics.SphereCast(
-                        transform.position + transform.up * _radius,
-                        _radius,
+                        transform.position + transform.up * WorldRadius,
+                        WorldRadius,
                         -transform.up,
                         out _hitInfo,
-                        _suspensionStroke + _radius,
+                        _suspensionStroke + WorldRadius,
                         _layerMask,
                         _queryTriggerInteraction);
                     break;
@@ -216,7 +218,7 @@ namespace DwarfSimulator.Car.Controller
 
             if (_grounded)
             {
-                var dist = _hitDetectionType == HitDetectionType.Ray ? _radius * Mathf.Cos(_camberAngle * Mathf.Deg2Rad) : _radius;
+                var dist = _hitDetectionType == HitDetectionType.Ray ? WorldRadius * Mathf.Cos(_camberAngle * Mathf.Deg2Rad) : WorldRadius;
                 _suspensionCompression = _suspensionStroke - (_hitInfo.distance + _groundOffset - dist);
             }
             else
@@ -279,7 +281,7 @@ namespace DwarfSimulator.Car.Controller
 
                 var forwardVel = Vector3.Dot(vel, Forward);
 
-                _angularVelocity = forwardVel / _radius;
+                _angularVelocity = forwardVel / WorldRadius;
             }
 
             _lastCenter = center;
