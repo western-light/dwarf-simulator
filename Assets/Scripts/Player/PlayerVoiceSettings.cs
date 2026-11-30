@@ -60,7 +60,7 @@ namespace DwarfSimulator.Player
 
             _refreshDevice = false;
             var device = ConfiguredVoiceInput.SelectedInput();
-            if (!ReferenceEquals(_input.input, device))
+            if (!ReferenceEquals(_input.Device, device))
                 _voice.ChangeMicrophone(device);
         }
     }

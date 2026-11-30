@@ -48,6 +48,7 @@ namespace DwarfSimulator.UI
         private TMP_Text _microphoneLevel;
         private TMP_Text _microphoneStatus;
         private TMP_Text _transmissionHint;
+        private Button _automaticLevelButton;
         private float _previewStartedAt;
         private float _lastMicrophoneSample;
         private float _displayedPeak;
@@ -346,6 +347,13 @@ namespace DwarfSimulator.UI
                 Value(toggle, GamePreferences.MicrophoneEnabled ? "On" : "Muted");
             });
 
+            _automaticLevelButton = RowButton(Row("Voice enhancement"), GamePreferences.AutomaticMicrophoneLevel ? "On" : "Off", () =>
+            {
+                GamePreferences.SetAutomaticMicrophoneLevel(!GamePreferences.AutomaticMicrophoneLevel);
+                Value(_automaticLevelButton, GamePreferences.AutomaticMicrophoneLevel ? "On" : "Off");
+            });
+            Hint("Microphone level correction", "Reduces background noise, then adjusts speech volume. The meter shows the processed signal.");
+
             var devices = AudioDevices.devices;
             var names = new List<string> { devices.Count == 0 ? "No microphone detected" : "System default" };
             var ids = new List<string> { "" };
@@ -357,8 +365,8 @@ namespace DwarfSimulator.UI
             Dropdown("Input device", names, Mathf.Max(0, ids.IndexOf(GamePreferences.Microphone)),
                 selected => GamePreferences.SetMicrophone(ids[selected]));
             BuildMicrophoneMeter();
-            Dropdown("Transmission", new[] { "Push to talk", "Open mic" }, GamePreferences.PushToTalk ? 0 : 1,
-                selected => GamePreferences.SetPushToTalk(selected == 0));
+            Dropdown("Transmission", new[] { "Voice detection", "Push to talk" }, GamePreferences.PushToTalk ? 1 : 0,
+                selected => GamePreferences.SetPushToTalk(selected == 1));
             SliderRow("Detection threshold", () => GamePreferences.VoiceDetectionThresholdDb,
                 GamePreferences.SetVoiceDetectionThresholdDb, -80f, 0f, true, value => $"{value:0} dB");
             Hint("Detection threshold hint", "Lower = detects quieter sounds. Higher = filters more background noise.");
@@ -435,11 +443,18 @@ namespace DwarfSimulator.UI
             _thresholdMarker.anchorMin = new Vector2(threshold, 0.5f);
             _thresholdMarker.anchorMax = _thresholdMarker.anchorMin;
             _microphoneLevel.text = receivedSamples || now - _lastMicrophoneSample < 0.5f ? $"{db:0} dB" : "-- dB";
+            Value(_automaticLevelButton, !GamePreferences.AutomaticMicrophoneLevel ? "Off" :
+                _microphonePreview.NoiseReductionAvailable == false ? "On (unavailable)" :
+                _microphonePreview.IsRecording ? $"On ({_microphonePreview.GainDb:+0;-0;0} dB)" : "On");
             _microphoneStatus.text = !GamePreferences.MicrophoneEnabled ? "Microphone muted in settings." :
                 !AudioDevices.hasPermission ? "Microphone permission required. Allow access to test your microphone." :
                 selected == null ? "No microphone detected. Connect a microphone and select an input device." :
                 !_microphonePreview.IsRecording ? $"Cannot start microphone: {_microphonePreview.Result}." :
                 now - _previewStartedAt > 2f && now - _lastMicrophoneSample > 1f ? "No audio samples received. Check the input device and system microphone access." :
+                GamePreferences.AutomaticMicrophoneLevel && _microphonePreview.NoiseReductionAvailable == false
+                    ? "Speech noise reduction is unavailable. Automatic boost is disabled; the microphone passes through." :
+                GamePreferences.AutomaticMicrophoneLevel && !_microphonePreview.SpeechDetected
+                    ? "Listening for speech. Background noise is reduced before amplification." :
                 db <= -79f ? "No signal. Speak or check the selected input device." :
                 db >= GamePreferences.VoiceDetectionThresholdDb ? "Voice detected above the threshold." :
                 "Input detected below the threshold. Lower the threshold to detect quieter speech.";
@@ -447,7 +462,7 @@ namespace DwarfSimulator.UI
             var talk = GamePreferences.Gameplay?.FindAction("PushToTalk");
             _transmissionHint.text = GamePreferences.PushToTalk
                 ? $"Hold {talk?.GetBindingDisplayString() ?? "your push-to-talk key"} to transmit. The meter works without holding it."
-                : "Open mic: voice is transmitted in the lobby or game when it exceeds the threshold.";
+                : "Voice detection: voice is transmitted in the lobby or game when it exceeds the threshold.";
         }
 
         private void BuildControls()

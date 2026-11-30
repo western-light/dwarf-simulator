@@ -6,8 +6,9 @@ namespace DwarfSimulator.Player
 {
     public sealed class ConfiguredVoiceInput : InputProvider
     {
-        private IAudioInputSource _input;
+        private ProcessedMicrophoneInput _input;
         public override IAudioInputSource input => _input;
+        public IAudioInputSource Device => _input?.Device;
         public override event Action onDeviceChanged;
 
         public static IAudioInputSource SelectedInput()
@@ -27,9 +28,9 @@ namespace DwarfSimulator.Player
 
         public override void ChangeInput(IAudioInputSource newInput)
         {
-            if (ReferenceEquals(input, newInput))
+            if (ReferenceEquals(Device, newInput))
                 return;
-            _input = newInput;
+            _input = newInput == null ? null : new ProcessedMicrophoneInput(newInput);
             onDeviceChanged?.Invoke();
         }
 

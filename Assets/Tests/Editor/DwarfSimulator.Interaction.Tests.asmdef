@@ -4,7 +4,9 @@
         "DwarfSimulator.Player",
         "DwarfSimulator.Car",
         "PurrNet.Runtime",
-        "DwarfSimulator.Audio"
+        "DwarfSimulator.Audio",
+        "DwarfSimulator.UI",
+        "PurrNet.Microphone"
     ],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"]

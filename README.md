@@ -1,5 +1,25 @@
 # dwarf-simulator
 
+## Chat vocal
+
+Le mode initial est la détection de voix. Un choix de transmission déjà
+enregistré est conservé ; le push-to-talk reste disponible dans Settings > Audio.
+
+Le traitement de la voix est activé par défaut. RNNoise réduit le bruit ambiant
+et estime la probabilité de parole sur des trames de 10 ms. Seules les trames
+identifiées comme de la parole recalibrent le gain du micro (jusqu'à +30 dB).
+Le gain reste figé pendant les bruits et pauses, puis la transmission se ferme
+progressivement ; les fins de mots bénéficient d'une courte temporisation.
+Un limiteur protège les crêtes. Le traitement précède l'encodage réseau et le
+seuil de détection, dans le lobby comme en partie. Le volume d'écoute de chaque
+joueur reste indépendant.
+
+Dans Settings > Audio, « Voice enhancement » permet de désactiver ce traitement
+et affiche le gain en cours. La jauge utilise la même chaîne que la capture
+envoyée. Si RNNoise est indisponible sur la plateforme, le micro passe sans
+amplification automatique et les paramètres le signalent. Les plugins natifs
+fournis couvrent les éditeurs et builds Windows 64 bits, Linux 64 bits et macOS.
+
 ## Audio
 
 La musique de `Assets/Audio/Music` accompagne le menu et le lobby, avec un fondu
