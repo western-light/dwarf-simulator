@@ -192,6 +192,7 @@ namespace DwarfSimulator.Car
                 OnSeatChanged(_occupants[seat], null, SeatTransform(seat));
                 _occupants[seat] = null;
             }
+            _upgrades.SetWearer(null);
             base.OnDespawned();
         }
 
@@ -373,6 +374,7 @@ namespace DwarfSimulator.Car
                 if (_occupants[seat] != null && _occupants[seat] != previous[seat])
                     OnSeatChanged(null, _occupants[seat], SeatTransform(seat));
             }
+            _upgrades.SetWearer(_occupants[SeatAssignments.TopSeat]);
             _inputNeedsSending = true;
         }
 

@@ -43,6 +43,9 @@ namespace DwarfSimulator.Car
         private Pedal _brake;
 
         public Transform SteeringWheel => _wheel;
+        public float SteeringRim { get; private set; }
+        public Vector3 SteeringCenter => _wheel != null ? _wheel.parent.TransformPoint(_wheelPivot) : transform.position;
+        public Vector3 SteeringAxis => _wheel != null ? _wheel.parent.TransformDirection(_wheelAxis) : transform.right;
         public Transform LeftGrip { get; private set; }
         public Transform RightGrip { get; private set; }
         public Transform ThrottleFoot => _throttle?.FootTarget;
@@ -138,6 +141,7 @@ namespace DwarfSimulator.Car
             foreach (Vector3 point in points)
                 rim = Mathf.Max(rim, Vector3.ProjectOnPlane(point - center, axis).magnitude);
 
+            SteeringRim = rim;
             Vector3 right = Vector3.ProjectOnPlane(transform.right, axis).normalized;
             Vector3 up = Vector3.ProjectOnPlane(transform.up, axis).normalized;
             float radius = rim * gripRadiusScale;
