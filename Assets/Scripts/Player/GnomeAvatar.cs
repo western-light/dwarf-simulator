@@ -782,7 +782,7 @@ namespace DwarfSimulator.Player
                 body = bone.T.gameObject.AddComponent<Rigidbody>();
             body.mass = mass;
             body.useGravity = true;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.interpolation = RigidbodyInterpolation.None;
             body.solverIterations = Mathf.Max(body.solverIterations, 12);
             body.solverVelocityIterations = Mathf.Max(body.solverVelocityIterations, 4);
 
@@ -875,6 +875,7 @@ namespace DwarfSimulator.Player
                     part.Body.isKinematic = part.Bone == _hips && _rootBody == null;
                     if (!part.Body.isKinematic)
                     {
+                        part.Body.interpolation = RigidbodyInterpolation.Interpolate;
                         part.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
                         part.Body.linearVelocity = velocity;
                     }
@@ -907,6 +908,7 @@ namespace DwarfSimulator.Player
             foreach (RagdollPart part in _ragdollParts)
             {
                 part.Body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+                part.Body.interpolation = RigidbodyInterpolation.None;
                 part.Body.isKinematic = true;
                 if (part.Bone == _hips && part.Joint != null)
                     part.Joint.connectedBody = null;
@@ -917,6 +919,10 @@ namespace DwarfSimulator.Player
                 ResetBones();
                 _model.localRotation = _modelRestRotation;
             }
+            _landing = 0f;
+            _takeoff = 0f;
+            if (_movement != null)
+                _movement.OnRagdollEnded();
         }
 
         private Pose LocomotionPose()

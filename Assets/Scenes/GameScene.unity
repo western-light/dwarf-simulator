@@ -18457,6 +18457,7 @@ GameObject:
   - component: {fileID: 1349514676}
   - component: {fileID: 1349514677}
   - component: {fileID: 1349514678}
+  - component: {fileID: 1349514679}
   m_Layer: 0
   m_Name: PurrNet
   m_TagString: Untagged
@@ -18546,6 +18547,18 @@ MonoBehaviour:
   - {fileID: 2031773598}
   - {fileID: 2031773599}
   - {fileID: 2031773600}
+--- !u!114 &1349514679
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1349514670}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d1c7a40b3e24f6a9c8e2f17a6b04d93, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DwarfSimulator.Player::DwarfSimulator.Player.UprightSpawnPoints
 --- !u!114 &1349514676
 MonoBehaviour:
   m_ObjectHideFlags: 0

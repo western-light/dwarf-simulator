@@ -239,6 +239,12 @@ namespace DwarfSimulator.Player
             return found;
         }
 
+        internal void OnRagdollEnded()
+        {
+            _jumpRequested = false;
+            _slideMomentum = false;
+        }
+
         public void SetInteractionFrozen(bool value) => _interactionFrozen = value;
     }
 }
