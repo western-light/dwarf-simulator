@@ -1,0 +1,6 @@
+{
+    "name": "DwarfSimulator.Audio",
+    "rootNamespace": "DwarfSimulator.Audio",
+    "references": [],
+    "autoReferenced": true
+}

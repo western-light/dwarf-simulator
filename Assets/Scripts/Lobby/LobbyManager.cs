@@ -9,6 +9,7 @@ using PurrNet.Lobby;
 using PurrNet.UI;
 using Unity.Cinemachine;
 using DwarfSimulator.UI;
+using DwarfSimulator.Audio;
 
 namespace DwarfSimulator.Lobby
 {
@@ -53,6 +54,8 @@ namespace DwarfSimulator.Lobby
 
         void Awake()
         {
+            if (TryGetComponent<AudioSource>(out _) && !TryGetComponent<AudioCategoryVolume>(out _))
+                gameObject.AddComponent<AudioCategoryVolume>();
             _orchestrator.Activate();
             lobbyView = GetComponent<LobbyView>();
             _cameraTargetPosition = _dollyDotMain;

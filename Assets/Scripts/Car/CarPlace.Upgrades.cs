@@ -2,6 +2,7 @@ using DwarfSimulator.Player.Interactor;
 using PurrNet;
 using UnityEngine;
 using UnityEngine.Events;
+using DwarfSimulator.Audio;
 
 namespace DwarfSimulator.Car
 {
@@ -174,6 +175,7 @@ namespace DwarfSimulator.Car
             CarLoadout loadout = _loadout.value;
             int previousId = loadout.Get(definition.Slot);
             _loadout.value = loadout.With(definition.Slot, id);
+            PlayCarSound(GameSound.UpgradeInstall, transform.position);
 
             CarUpgradeDefinition previous = CarUpgradeCatalog.Get(previousId);
             if (previous != null)
@@ -216,6 +218,7 @@ namespace DwarfSimulator.Car
 
             _loadout.value = loadout.With(slot, 0);
             container.ServerGive(id, info.sender);
+            PlayCarSound(GameSound.UpgradeRemove, transform.position);
             CarUpgradeDefinition removed = CarUpgradeCatalog.Get(id);
             UpgradeMessage(info.sender, $"{(removed != null ? removed.DisplayName : "Piece")} demonte");
         }

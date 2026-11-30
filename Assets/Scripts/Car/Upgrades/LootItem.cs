@@ -5,6 +5,7 @@ using PurrNet.Packing;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
+using DwarfSimulator.Audio;
 
 namespace DwarfSimulator.Car
 {
@@ -374,6 +375,7 @@ namespace DwarfSimulator.Car
 
             state.Carrier = info.sender;
             _state.value = state;
+            LootSoundObserversRpc(GameSound.LootPickup, transform.position, (ushort)Random.Range(0, 65536));
             CarUpgradeDefinition current = Definition;
             if (current != null)
                 Notify(info.sender,
@@ -394,7 +396,11 @@ namespace DwarfSimulator.Car
             Transform body = player.transform;
             Vector3 point = GroundPoint(body.position + body.forward * dropDistance + Vector3.up * 2f);
             ServerPlace(point, body.eulerAngles.y);
+            LootSoundObserversRpc(GameSound.LootDrop, point, (ushort)Random.Range(0, 65536));
         }
+
+        [ObserversRpc]
+        private void LootSoundObserversRpc(GameSound sound, Vector3 position, ushort seed) => GameAudio.Play(sound, position, seed);
 
         public void ServerPlace(Vector3 position, float yaw)
         {

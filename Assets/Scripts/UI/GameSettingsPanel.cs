@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using DwarfSimulator.Audio;
 
 namespace DwarfSimulator.UI
 {
@@ -41,6 +42,16 @@ namespace DwarfSimulator.UI
         private float ValueX => (_rowWidth - _valueWidth) * 0.5f;
         private InputActionRebindingExtensions.RebindingOperation _rebind;
         private InputAction _disabledAction;
+        private readonly MicrophonePreview _microphonePreview = new();
+        private RectTransform _microphoneFill;
+        private RectTransform _thresholdMarker;
+        private TMP_Text _microphoneLevel;
+        private TMP_Text _microphoneStatus;
+        private TMP_Text _transmissionHint;
+        private float _previewStartedAt;
+        private float _lastMicrophoneSample;
+        private float _displayedPeak;
+        private bool _previewActive;
 
         public static GameSettingsPanel Show(Transform parent, MenuTheme theme, Action onClose, Action onRebindCancel)
         {
@@ -117,6 +128,7 @@ namespace DwarfSimulator.UI
 
                 _boardInput.interactable = false;
                 _boardInput.blocksRaycasts = false;
+                StopMicrophonePreview();
                 var eventSystem = EventSystem.current;
                 var selected = eventSystem ? eventSystem.currentSelectedGameObject : null;
                 if (selected && selected.transform.IsChildOf(transform))
@@ -132,7 +144,11 @@ namespace DwarfSimulator.UI
             _onClose?.Invoke();
         }
 
-        private void OnDisable() => _rebind?.Cancel();
+        private void OnDisable()
+        {
+            _rebind?.Cancel();
+            StopMicrophonePreview();
+        }
 
         private void OnDestroy() => PlayerPrefs.Save();
 
@@ -177,6 +193,7 @@ namespace DwarfSimulator.UI
             _rows.anchorMax = new Vector2(1, 1);
             _rows.pivot = new Vector2(0.5f, 1);
             _rows.anchoredPosition = Vector2.zero;
+            _rows.sizeDelta = Vector2.zero;
             var rows = _rows.gameObject.AddComponent<VerticalLayoutGroup>();
             rows.padding = new RectOffset(16, 16, 8, 8);
             rows.spacing = 5f;
@@ -223,6 +240,7 @@ namespace DwarfSimulator.UI
         private void ShowTab(Tab tab)
         {
             _rebind?.Cancel();
+            StopMicrophonePreview();
             _currentTab = tab;
             for (int i = 0; i < _tabs.Length; i++)
                 _tabs[i].interactable = i != (int)tab;
@@ -248,7 +266,7 @@ namespace DwarfSimulator.UI
 
             Canvas.ForceUpdateCanvases();
             _scroll.verticalNormalizedPosition = 1;
-            var first = _rows.GetComponentInChildren<Button>();
+            var first = _rows.GetComponentInChildren<Selectable>();
             if (first && (!_boardInput || _boardInput.interactable))
                 EventSystem.current?.SetSelectedGameObject(first.gameObject);
         }
@@ -270,20 +288,44 @@ namespace DwarfSimulator.UI
             return button;
         }
 
-        private void StepVolume(string label, Func<float> read, Action<float> write)
+        private Slider SliderRow(string label, Func<float> read, Action<float> write,
+            float min = 0f, float max = 1f, bool wholeNumbers = false, Func<float, string> format = null)
         {
+            format ??= Percent;
             var row = Row(label);
-            var value = _theme.Label(row, "Value", Percent(read()), 22, TextAlignmentOptions.Center);
-            MenuTheme.Position(value.rectTransform, ValueX, 0, 110, 45);
-            void Change(float amount)
+            var value = _theme.Label(row, "Value", format(read()), 22, TextAlignmentOptions.Center);
+            MenuTheme.Position(value.rectTransform, ValueX + (_valueWidth - 100f) * 0.5f, 0, 100, 45);
+            var control = MenuTheme.Rect("Slider", row);
+            float width = _valueWidth - 118f;
+            MenuTheme.Position(control, ValueX - 59f, 3, width, 42);
+            MenuTheme.Draw(control, null, Color.clear, true);
+            var track = MenuTheme.Rect("Track", control);
+            MenuTheme.Stretch(track, 10, 15, 10, 15);
+            MenuTheme.Draw(track, _theme.button, new Color(0.23f, 0.14f, 0.10f));
+            var fillArea = MenuTheme.Rect("Fill area", control);
+            MenuTheme.Stretch(fillArea, 10, 15, 10, 15);
+            var fill = MenuTheme.Rect("Fill", fillArea);
+            MenuTheme.Stretch(fill, 0, 0, 0, 0);
+            MenuTheme.Draw(fill, _theme.button, new Color(0.78f, 0.51f, 0.26f));
+            var handleArea = MenuTheme.Rect("Handle area", control);
+            MenuTheme.Stretch(handleArea, 10, 5, 10, 5);
+            var handle = MenuTheme.Rect("Handle", handleArea);
+            handle.sizeDelta = new Vector2(20, 0);
+            var image = MenuTheme.Draw(handle, _theme.button, MenuTheme.Text, true);
+            var slider = control.gameObject.AddComponent<Slider>();
+            slider.fillRect = fill;
+            slider.handleRect = handle;
+            slider.targetGraphic = image;
+            slider.minValue = min;
+            slider.maxValue = max;
+            slider.wholeNumbers = wholeNumbers;
+            slider.SetValueWithoutNotify(read());
+            slider.onValueChanged.AddListener(next =>
             {
-                float next = Mathf.Clamp01(Mathf.Round((read() + amount) * 100f) / 100f);
                 write(next);
-                value.text = Percent(next);
-            }
-            float edge = _valueWidth * 0.5f - 39;
-            MenuTheme.Position((RectTransform)Button(row, "Decrease", "-", () => Change(-0.05f)).transform, ValueX - edge, 3, 78, 42);
-            MenuTheme.Position((RectTransform)Button(row, "Increase", "+", () => Change(0.05f)).transform, ValueX + edge, 3, 78, 42);
+                value.text = format(next);
+            });
+            return slider;
         }
 
         private static string Percent(float value) => $"{Mathf.RoundToInt(value * 100)}%";
@@ -291,8 +333,11 @@ namespace DwarfSimulator.UI
 
         private void BuildAudio()
         {
-            StepVolume("Master volume", () => GamePreferences.MasterVolume, GamePreferences.SetMasterVolume);
-            StepVolume("Voice chat volume", () => GamePreferences.VoiceVolume, GamePreferences.SetVoiceVolume);
+            SliderRow("Master volume", () => GamePreferences.MasterVolume, GamePreferences.SetMasterVolume);
+            SliderRow("Music volume", () => AudioPreferences.MusicVolume, AudioPreferences.SetMusicVolume);
+            SliderRow("Sound effects", () => AudioPreferences.EffectsVolume, AudioPreferences.SetEffectsVolume);
+            SliderRow("Ambience volume", () => AudioPreferences.AmbienceVolume, AudioPreferences.SetAmbienceVolume);
+            SliderRow("Voice chat volume", () => GamePreferences.VoiceVolume, GamePreferences.SetVoiceVolume);
 
             Button toggle = null;
             toggle = RowButton(Row("Microphone"), GamePreferences.MicrophoneEnabled ? "On" : "Muted", () =>
@@ -311,8 +356,98 @@ namespace DwarfSimulator.UI
             }
             Dropdown("Input device", names, Mathf.Max(0, ids.IndexOf(GamePreferences.Microphone)),
                 selected => GamePreferences.SetMicrophone(ids[selected]));
+            BuildMicrophoneMeter();
             Dropdown("Transmission", new[] { "Push to talk", "Open mic" }, GamePreferences.PushToTalk ? 0 : 1,
                 selected => GamePreferences.SetPushToTalk(selected == 0));
+            SliderRow("Detection threshold", () => GamePreferences.VoiceDetectionThresholdDb,
+                GamePreferences.SetVoiceDetectionThresholdDb, -80f, 0f, true, value => $"{value:0} dB");
+            Hint("Detection threshold hint", "Lower = detects quieter sounds. Higher = filters more background noise.");
+            _transmissionHint = Hint("Transmission hint", "");
+        }
+
+        private TMP_Text Hint(string name, string content)
+        {
+            var row = MenuTheme.Rect(name, _rows);
+            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 42f;
+            var text = _theme.Label(row, "Hint", content, 16, TextAlignmentOptions.MidlineLeft);
+            text.textWrappingMode = TextWrappingModes.Normal;
+            MenuTheme.Stretch(text.rectTransform, 0, 0, 0, 0);
+            return text;
+        }
+
+        private void BuildMicrophoneMeter()
+        {
+            var row = Row("Microphone level");
+            _microphoneLevel = _theme.Label(row, "Level", "-- dB", 20, TextAlignmentOptions.Center);
+            MenuTheme.Position(_microphoneLevel.rectTransform, ValueX + (_valueWidth - 100f) * 0.5f, 0, 100, 45);
+            var track = MenuTheme.Rect("Level track", row);
+            MenuTheme.Position(track, ValueX - 59f, 13, _valueWidth - 118f, 20);
+            MenuTheme.Draw(track, _theme.button, new Color(0.23f, 0.14f, 0.10f));
+            _microphoneFill = MenuTheme.Rect("Level fill", track);
+            MenuTheme.Stretch(_microphoneFill, 0, 0, 0, 0);
+            MenuTheme.Draw(_microphoneFill, null, new Color(0.42f, 0.74f, 0.36f));
+            _thresholdMarker = MenuTheme.Rect("Threshold marker", track);
+            _thresholdMarker.anchorMin = _thresholdMarker.anchorMax = new Vector2(0.5f, 0.5f);
+            _thresholdMarker.sizeDelta = new Vector2(3, 28);
+            MenuTheme.Draw(_thresholdMarker, null, MenuTheme.Text);
+            _microphoneStatus = Hint("Microphone status", "Speak to test your microphone. The light marker shows the detection threshold.");
+        }
+
+        private void StopMicrophonePreview()
+        {
+            _microphonePreview.Dispose();
+            _previewActive = false;
+            _displayedPeak = 0f;
+        }
+
+        private void Update()
+        {
+            if (_currentTab != Tab.Audio || !_microphoneFill || (_boardInput && !_boardInput.interactable))
+                return;
+
+            var devices = AudioDevices.devices;
+            Device selected = null;
+            if (GamePreferences.MicrophoneEnabled)
+            {
+                foreach (var device in devices)
+                    if (device.device.id == GamePreferences.Microphone)
+                        selected = device;
+                if (selected == null && devices.Count > 0)
+                    selected = devices[0];
+            }
+
+            bool wasRecording = _microphonePreview.IsRecording;
+            _microphonePreview.SetInput(selected);
+            float now = Time.unscaledTime;
+            if (!_previewActive || (!wasRecording && _microphonePreview.IsRecording))
+            {
+                _previewStartedAt = now;
+                _lastMicrophoneSample = float.NegativeInfinity;
+                _previewActive = true;
+            }
+            float peak = _microphonePreview.ReadPeak(out bool receivedSamples);
+            if (receivedSamples)
+                _lastMicrophoneSample = now;
+            _displayedPeak = Mathf.Max(peak, _displayedPeak * Mathf.Exp(-Time.unscaledDeltaTime * 8f));
+            float db = _displayedPeak > 0f ? Mathf.Max(-80f, 20f * Mathf.Log10(_displayedPeak)) : -80f;
+            _microphoneFill.anchorMax = new Vector2(Mathf.InverseLerp(-80f, 0f, db), 1f);
+            float threshold = Mathf.InverseLerp(-80f, 0f, GamePreferences.VoiceDetectionThresholdDb);
+            _thresholdMarker.anchorMin = new Vector2(threshold, 0.5f);
+            _thresholdMarker.anchorMax = _thresholdMarker.anchorMin;
+            _microphoneLevel.text = receivedSamples || now - _lastMicrophoneSample < 0.5f ? $"{db:0} dB" : "-- dB";
+            _microphoneStatus.text = !GamePreferences.MicrophoneEnabled ? "Microphone muted in settings." :
+                !AudioDevices.hasPermission ? "Microphone permission required. Allow access to test your microphone." :
+                selected == null ? "No microphone detected. Connect a microphone and select an input device." :
+                !_microphonePreview.IsRecording ? $"Cannot start microphone: {_microphonePreview.Result}." :
+                now - _previewStartedAt > 2f && now - _lastMicrophoneSample > 1f ? "No audio samples received. Check the input device and system microphone access." :
+                db <= -79f ? "No signal. Speak or check the selected input device." :
+                db >= GamePreferences.VoiceDetectionThresholdDb ? "Voice detected above the threshold." :
+                "Input detected below the threshold. Lower the threshold to detect quieter speech.";
+
+            var talk = GamePreferences.Gameplay?.FindAction("PushToTalk");
+            _transmissionHint.text = GamePreferences.PushToTalk
+                ? $"Hold {talk?.GetBindingDisplayString() ?? "your push-to-talk key"} to transmit. The meter works without holding it."
+                : "Open mic: voice is transmitted in the lobby or game when it exceeds the threshold.";
         }
 
         private void BuildControls()

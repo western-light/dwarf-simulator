@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using DwarfSimulator.Audio;
 
 namespace DwarfSimulator.UI
 {
@@ -39,6 +40,7 @@ namespace DwarfSimulator.UI
             var audio = root.gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;
             audio.volume = 0.45f;
+            root.gameObject.AddComponent<AudioCategoryVolume>();
             return root;
         }
 

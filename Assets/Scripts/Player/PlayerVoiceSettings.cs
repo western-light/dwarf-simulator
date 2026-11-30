@@ -37,6 +37,10 @@ namespace DwarfSimulator.Player
         private void Refresh()
         {
             _audio.volume = GamePreferences.VoiceVolume;
+            var suppression = _voice.silenceSuppression;
+            suppression.enabled = true;
+            suppression.peakThreshold = Mathf.Pow(10f, GamePreferences.VoiceDetectionThresholdDb / 20f);
+            _voice.silenceSuppression = suppression;
             _refreshDevice = true;
         }
 
@@ -50,7 +54,7 @@ namespace DwarfSimulator.Player
 
             AudioDevices.QueryDevicesUnity();
             _voice.muted = !GamePreferences.MicrophoneEnabled ||
-                (GamePreferences.PushToTalk && (LocalGameplayInput.Blocked || _talk?.IsPressed() != true));
+                (GamePreferences.PushToTalk && _talk?.IsPressed() != true);
             if (!_refreshDevice)
                 return;
 

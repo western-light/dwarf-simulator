@@ -11,9 +11,10 @@ namespace DwarfSimulator.UI
 
         public static float MasterVolume => PlayerPrefs.GetFloat(Prefix + "Master", 1f);
         public static float VoiceVolume => PlayerPrefs.GetFloat(Prefix + "VoiceVolume", 0.85f);
-        public static bool MicrophoneEnabled => PlayerPrefs.GetInt(Prefix + "Microphone", 0) != 0;
+        public static bool MicrophoneEnabled => PlayerPrefs.GetInt(Prefix + "Microphone", 1) != 0;
         public static bool PushToTalk => PlayerPrefs.GetInt(Prefix + "PushToTalk", 1) != 0;
         public static string Microphone => PlayerPrefs.GetString(Prefix + "Device", "");
+        public static float VoiceDetectionThresholdDb => Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "VoiceDetectionThresholdDb", -46f), -80f, 0f);
         public static int Quality => PlayerPrefs.GetInt(Prefix + "Quality", QualitySettings.GetQualityLevel());
         public static bool VSync => PlayerPrefs.GetInt(Prefix + "VSync", QualitySettings.vSyncCount > 0 ? 1 : 0) != 0;
         public static int FrameLimit => PlayerPrefs.GetInt(Prefix + "FPS", 60);
@@ -46,6 +47,12 @@ namespace DwarfSimulator.UI
         public static void SetVoiceVolume(float value)
         {
             PlayerPrefs.SetFloat(Prefix + "VoiceVolume", Mathf.Clamp01(value));
+            VoiceChanged?.Invoke();
+        }
+
+        public static void SetVoiceDetectionThresholdDb(float value)
+        {
+            PlayerPrefs.SetFloat(Prefix + "VoiceDetectionThresholdDb", Mathf.Clamp(value, -80f, 0f));
             VoiceChanged?.Invoke();
         }
 

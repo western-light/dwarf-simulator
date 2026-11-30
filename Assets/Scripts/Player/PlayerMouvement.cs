@@ -38,6 +38,8 @@ namespace DwarfSimulator.Player
         private bool _slideMomentum;
 
         public float MaxWalkableSlopeAngle => maxWalkableSlopeAngle;
+        public Collider GroundCollider { get; private set; }
+        public bool IsRunning { get; private set; }
 
         void Awake()
         {
@@ -114,6 +116,7 @@ namespace DwarfSimulator.Player
             if (moveDirection.magnitude > 0.1f)
                 _lastMoveDirection = moveDirection;
             bool run = !LocalGameplayInput.Blocked && _runAction.IsPressed();
+            IsRunning = run;
             float speed = run ? runSpeed : moveSpeed;
             
             if (_anim != null) _anim.SetBool("Walk", moveDirection.magnitude > 0);
@@ -211,6 +214,7 @@ namespace DwarfSimulator.Player
         internal bool CheckGround(out Vector3 normal)
         {
             normal = Vector3.up;
+            GroundCollider = null;
             if (_col == null || !_col.enabled)
                 return false;
             Bounds bounds = _col.bounds;
@@ -229,6 +233,7 @@ namespace DwarfSimulator.Player
                     continue;
                 best = hit.distance;
                 normal = hit.normal;
+                GroundCollider = hit.collider;
                 found = true;
             }
             return found;

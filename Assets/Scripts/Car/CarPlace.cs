@@ -4,6 +4,7 @@ using DwarfSimulator.Player.Interactor;
 using PurrNet;
 using PurrNet.Packing;
 using UnityEngine;
+using DwarfSimulator.Audio;
 using UnityEngine.InputSystem;
 using DwarfSimulator.UI;
 
@@ -159,10 +160,15 @@ namespace DwarfSimulator.Car
                 _cockpit = gameObject.AddComponent<CarCockpit>();
             _cockpit.Build(bottom);
             InitializeUpgrades();
+            if (!TryGetComponent(out _soundEmitter))
+                _soundEmitter = gameObject.AddComponent<CarSoundEmitter>();
         }
 
         protected override void OnSpawned()
         {
+            _soundEmitter.enabled = true;
+            _engineWasRunning = false;
+            _nextAudioState = 0f;
             _car.Rigidbody.isKinematic = !isServer;
             _car.enabled = isServer;
             _driver.enabled = isServer;
@@ -178,6 +184,7 @@ namespace DwarfSimulator.Car
 
         protected override void OnDespawned()
         {
+            _soundEmitter.enabled = false;
             _loadout.onChanged -= OnLoadoutChanged;
             _seats.onChanged -= OnAssignmentsChanged;
             for (int seat = 0; seat < _occupants.Length; seat++)
@@ -215,6 +222,7 @@ namespace DwarfSimulator.Car
                 TurnWheels();
             }
             _cockpit.SetInputs(visualSteer, visualThrottle, visualBrake);
+            UpdateAudio();
 
             bool onTop = IsLocalOccupant(SeatAssignments.TopSeat);
             bool onBottom = IsLocalOccupant(SeatAssignments.BottomSeat);
@@ -472,6 +480,7 @@ namespace DwarfSimulator.Car
                 return;
 
             _seats.value = updated;
+            PlayCarSound(GameSound.SeatEnter, transform.position);
         }
 
         [ServerRpc(requireOwnership: false)]
@@ -497,6 +506,7 @@ namespace DwarfSimulator.Car
                 return;
 
             _seats.value = updated;
+            PlayCarSound(GameSound.SeatEnter, transform.position);
         }
 
         private bool CanEnter(PlayerID sender, Player.Player player)
@@ -560,6 +570,7 @@ namespace DwarfSimulator.Car
             if (!seats.Contains(info.sender))
                 return;
             _seats.value = seats.Without(info.sender);
+            PlayCarSound(GameSound.SeatExit, transform.position);
         }
 
         [ServerRpc(requireOwnership: false)]

@@ -51,10 +51,6 @@ namespace DwarfSimulator.Lobby
 
         [SerializeField] private LobbyManager _lobbyManager;
 
-        [SerializeField] private GameObject _microphoneFeature;
-        [SerializeField] private Image _microphoneIcon;
-        [SerializeField] private Sprite _microphoneOnIcon;
-        [SerializeField] private Sprite _microphoneOffIcon;
         [Space]
         [SerializeField] private float _timeToStartGame = 3f;
         [SerializeField] private TMP_Text _lobbyStatus;
@@ -133,7 +129,6 @@ namespace DwarfSimulator.Lobby
             PublishLocalCustomisation();
             showRock();
             RenderPlayerList(lobby);
-            _microphoneFeature.SetActive(true);
             ConnectToLobby(lobby);
             _lobbyManager.GoToLobby();
 
@@ -156,13 +151,9 @@ namespace DwarfSimulator.Lobby
 
         void OnEnable()
         {
-            GamePreferences.VoiceChanged += UpdateMicGraphics;
             RefreshLobbyCode();
             RefreshOwnerControls();
-            UpdateMicGraphics();
         }
-
-        private void OnDisable() => GamePreferences.VoiceChanged -= UpdateMicGraphics;
 
         private void LateUpdate()
         {
@@ -663,7 +654,6 @@ namespace DwarfSimulator.Lobby
             _lobby = null;
             _localPlayerId = null;
             _isPublic = false;
-            _microphoneFeature.SetActive(false);
             RefreshLobbyCode();
             RefreshOwnerControls();
             ClearPlayerEntries();
@@ -792,13 +782,6 @@ namespace DwarfSimulator.Lobby
             // The provider stops the server next. Do not replay this for the same
             // owner: doing so tears down a host which has just started listening.
             _lobbyConnection.OnHostChanged(_lobby, host, host.id == _lobby.localPlayer?.id);
-        }
-
-        public void ToggleMicrophone() => GamePreferences.SetMicrophoneEnabled(!GamePreferences.MicrophoneEnabled);
-
-        private void UpdateMicGraphics()
-        {
-            _microphoneIcon.sprite = GamePreferences.MicrophoneEnabled ? _microphoneOnIcon : _microphoneOffIcon;
         }
 
         private void ResetStatusLabels()

@@ -7,7 +7,7 @@ namespace DwarfSimulator.Player
 {
     [RequireComponent(typeof(NetworkTransform), typeof(Rigidbody), typeof(Collider))]
     [RequireComponent(typeof(PlayerCustomisationLoader))]
-    public class Player : PlayerIdentity<Player>
+    public partial class Player : PlayerIdentity<Player>
     {
         private Collider _collider;
         private Rigidbody _rigidbody;
@@ -31,6 +31,8 @@ namespace DwarfSimulator.Player
             _avatar = GetComponent<GnomeAvatar>();
             if (_avatar == null)
                 _avatar = gameObject.AddComponent<GnomeAvatar>();
+            if (!TryGetComponent<PlayerSoundEmitter>(out _))
+                gameObject.AddComponent<PlayerSoundEmitter>();
         }
 
         public void NotifyInteract()
