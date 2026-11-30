@@ -12,6 +12,7 @@ namespace DwarfSimulator.Player
     public class GnomeAvatar : MonoBehaviour
     {
         private const string ResourcePath = "Player/gnome";
+        private static readonly Vector3 HeadToEyes = new Vector3(0f, 0.133f, 0.2125f);
 
         private static readonly string[] OptionalPartPrefixes =
             { "Beard_", "Brows_", "Eyes_", "Hair_", "Hat_", "Nose_", "Shoes_", "Teeth_", "Mustache" };
@@ -155,6 +156,18 @@ namespace DwarfSimulator.Player
         public bool HasModel => _model != null;
         public bool IsRagdolled => _ragdolled;
         public float RagdollSlopeAngle => ragdollSlopeAngle;
+        public Transform HeadBone => _head != null ? _head.T : null;
+
+        public float ModelScale => _model != null ? _model.lossyScale.y : 1f;
+
+        public bool TryGetEyeCenter(out Vector3 center)
+        {
+            center = default;
+            if (_head == null)
+                return false;
+            center = _head.T.TransformPoint(HeadToEyes);
+            return true;
+        }
 
         private void Awake()
         {
