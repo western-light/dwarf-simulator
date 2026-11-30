@@ -18,73 +18,111 @@ MonoBehaviour:
   sounds:
   - sound: 0
     clips:
-    - {fileID: 8300000, guid: 50a85bf72b1c52f5b22b273283bbda31, type: 3}
-    - {fileID: 8300000, guid: 38dae96e63cb50fa9b7bbf1bbcc4fb05, type: 3}
-    - {fileID: 8300000, guid: 9c71b99c8ae75958b3216a5318ae45c2, type: 3}
-    volume: 0.4
+    - {fileID: 8300000, guid: ec7088ae5b785a228738908d5037bddc, type: 3}
+    - {fileID: 8300000, guid: 891eb979e1205565bd75874afa23c5a8, type: 3}
+    - {fileID: 8300000, guid: f0e53c81571d51258c21baa9c7f7fe4e, type: 3}
+    - {fileID: 8300000, guid: e0f7a8ffd8385ebaa64cb60b8b54238d, type: 3}
+    - {fileID: 8300000, guid: 03555868a464509e891605282b375716, type: 3}
+    - {fileID: 8300000, guid: c1c9c0291b385ad99c49202fd806fd88, type: 3}
+    - {fileID: 8300000, guid: d22a827dd22859e29c914a23a8de60a6, type: 3}
+    - {fileID: 8300000, guid: 4a1c09f449075f018a37e9526c264aef, type: 3}
+    - {fileID: 8300000, guid: 3d76177c53c057c2b3c62ebe08017ca2, type: 3}
+    - {fileID: 8300000, guid: 87bc10c0e982502c9548bc512d25975f, type: 3}
+    - {fileID: 8300000, guid: 76315d13c63153178c1689ef896adfc5, type: 3}
+    - {fileID: 8300000, guid: 4dff6cfd7d61511884d71fee19bb750f, type: 3}
+    volume: 0.48
     bus: 1
     minDistance: 2
     maxDistance: 20
     priority: 160
   - sound: 1
     clips:
-    - {fileID: 8300000, guid: 274cec9b938a5bdc8e15389916b44483, type: 3}
-    - {fileID: 8300000, guid: 10d189e5617e5eb3a44be2cf09f89db8, type: 3}
-    - {fileID: 8300000, guid: 91f9b82056945029bab5bf51925398bd, type: 3}
-    volume: 0.4
+    - {fileID: 8300000, guid: ec7088ae5b785a228738908d5037bddc, type: 3}
+    - {fileID: 8300000, guid: 891eb979e1205565bd75874afa23c5a8, type: 3}
+    - {fileID: 8300000, guid: f0e53c81571d51258c21baa9c7f7fe4e, type: 3}
+    - {fileID: 8300000, guid: e0f7a8ffd8385ebaa64cb60b8b54238d, type: 3}
+    - {fileID: 8300000, guid: 03555868a464509e891605282b375716, type: 3}
+    - {fileID: 8300000, guid: c1c9c0291b385ad99c49202fd806fd88, type: 3}
+    - {fileID: 8300000, guid: d22a827dd22859e29c914a23a8de60a6, type: 3}
+    - {fileID: 8300000, guid: 4a1c09f449075f018a37e9526c264aef, type: 3}
+    - {fileID: 8300000, guid: 3d76177c53c057c2b3c62ebe08017ca2, type: 3}
+    - {fileID: 8300000, guid: 87bc10c0e982502c9548bc512d25975f, type: 3}
+    - {fileID: 8300000, guid: 76315d13c63153178c1689ef896adfc5, type: 3}
+    - {fileID: 8300000, guid: 4dff6cfd7d61511884d71fee19bb750f, type: 3}
+    volume: 0.48
     bus: 1
     minDistance: 2
     maxDistance: 20
     priority: 160
   - sound: 2
     clips:
-    - {fileID: 8300000, guid: 8cac0cc75714584ca26213029c3b0db2, type: 3}
-    - {fileID: 8300000, guid: b2afbc410ece513eb6ca6c27af41b813, type: 3}
-    - {fileID: 8300000, guid: bae28360a69a50b8b149449357b71cf6, type: 3}
-    volume: 0.4
+    - {fileID: 8300000, guid: ec7088ae5b785a228738908d5037bddc, type: 3}
+    - {fileID: 8300000, guid: 891eb979e1205565bd75874afa23c5a8, type: 3}
+    - {fileID: 8300000, guid: f0e53c81571d51258c21baa9c7f7fe4e, type: 3}
+    - {fileID: 8300000, guid: e0f7a8ffd8385ebaa64cb60b8b54238d, type: 3}
+    - {fileID: 8300000, guid: 03555868a464509e891605282b375716, type: 3}
+    - {fileID: 8300000, guid: c1c9c0291b385ad99c49202fd806fd88, type: 3}
+    - {fileID: 8300000, guid: d22a827dd22859e29c914a23a8de60a6, type: 3}
+    - {fileID: 8300000, guid: 4a1c09f449075f018a37e9526c264aef, type: 3}
+    - {fileID: 8300000, guid: 3d76177c53c057c2b3c62ebe08017ca2, type: 3}
+    - {fileID: 8300000, guid: 87bc10c0e982502c9548bc512d25975f, type: 3}
+    - {fileID: 8300000, guid: 76315d13c63153178c1689ef896adfc5, type: 3}
+    - {fileID: 8300000, guid: 4dff6cfd7d61511884d71fee19bb750f, type: 3}
+    volume: 0.48
     bus: 1
     minDistance: 2
     maxDistance: 20
     priority: 160
   - sound: 3
     clips:
-    - {fileID: 8300000, guid: 8ff60913dda650afbec132ac88947131, type: 3}
-    - {fileID: 8300000, guid: bf45178d894b5c97a15664356d656649, type: 3}
-    - {fileID: 8300000, guid: 7fe642bdbd0359d1845ba03701b3a7ab, type: 3}
-    volume: 0.4
+    - {fileID: 8300000, guid: ec7088ae5b785a228738908d5037bddc, type: 3}
+    - {fileID: 8300000, guid: 891eb979e1205565bd75874afa23c5a8, type: 3}
+    - {fileID: 8300000, guid: f0e53c81571d51258c21baa9c7f7fe4e, type: 3}
+    - {fileID: 8300000, guid: e0f7a8ffd8385ebaa64cb60b8b54238d, type: 3}
+    - {fileID: 8300000, guid: 03555868a464509e891605282b375716, type: 3}
+    - {fileID: 8300000, guid: c1c9c0291b385ad99c49202fd806fd88, type: 3}
+    - {fileID: 8300000, guid: d22a827dd22859e29c914a23a8de60a6, type: 3}
+    - {fileID: 8300000, guid: 4a1c09f449075f018a37e9526c264aef, type: 3}
+    - {fileID: 8300000, guid: 3d76177c53c057c2b3c62ebe08017ca2, type: 3}
+    - {fileID: 8300000, guid: 87bc10c0e982502c9548bc512d25975f, type: 3}
+    - {fileID: 8300000, guid: 76315d13c63153178c1689ef896adfc5, type: 3}
+    - {fileID: 8300000, guid: 4dff6cfd7d61511884d71fee19bb750f, type: 3}
+    volume: 0.48
     bus: 1
     minDistance: 2
     maxDistance: 20
     priority: 160
   - sound: 4
     clips:
-    - {fileID: 8300000, guid: f0ad2494c95d5664a1f67983e0d643d2, type: 3}
-    - {fileID: 8300000, guid: 3b1f1bdda88e5a98a3099b9be13a21fc, type: 3}
-    - {fileID: 8300000, guid: fe1bc53972e75e658b17f5c63103471e, type: 3}
-    volume: 0.4
+    - {fileID: 8300000, guid: 045eb3fae9515fb49d2833d62fd69c5d, type: 3}
+    volume: 0.25
     bus: 1
     minDistance: 2
     maxDistance: 20
     priority: 160
   - sound: 5
     clips:
-    - {fileID: 8300000, guid: b6ab2853905558ae9521f6400b331a12, type: 3}
-    volume: 0.35
+    - {fileID: 8300000, guid: eb3c29e7414959999be43c8bf6c95c38, type: 3}
+    volume: 0.4
     bus: 1
     minDistance: 2
     maxDistance: 18
     priority: 155
   - sound: 6
     clips:
-    - {fileID: 8300000, guid: 3afb49f1fc225f8890ce0dddd5ea88ba, type: 3}
-    volume: 0.55
+    - {fileID: 8300000, guid: e0ce5760f12e5b56a9a70f09d4745d1f, type: 3}
+    - {fileID: 8300000, guid: 5f4ab3384e02544b85c9b1e8bcbbc28b, type: 3}
+    - {fileID: 8300000, guid: ac0de0af48915a38933599f8f6adb928, type: 3}
+    - {fileID: 8300000, guid: b421763f93545be6bdd0334034bd6a34, type: 3}
+    - {fileID: 8300000, guid: 2698bae2927553a5a26ed16edebc4d38, type: 3}
+    volume: 0.65
     bus: 1
     minDistance: 2
     maxDistance: 25
     priority: 130
   - sound: 7
     clips:
-    - {fileID: 8300000, guid: 9f6c50afbd2f5e4f87bf301b046a26f0, type: 3}
+    - {fileID: 8300000, guid: b57e8f349a10543ca56b77cab0dddad3, type: 3}
     volume: 0.6
     bus: 1
     minDistance: 2
@@ -93,54 +131,58 @@ MonoBehaviour:
   - sound: 8
     clips:
     - {fileID: 8300000, guid: da8a9da578215265a8680f628477d9bf, type: 3}
-    volume: 0.7
+    volume: 0.9
     bus: 1
     minDistance: 3
     maxDistance: 25
     priority: 80
   - sound: 9
     clips:
-    - {fileID: 8300000, guid: 5f342977fcaa50ca9d892bec243db495, type: 3}
-    volume: 0.5
+    - {fileID: 8300000, guid: b57e8f349a10543ca56b77cab0dddad3, type: 3}
+    volume: 0.45
     bus: 1
     minDistance: 2
     maxDistance: 22
     priority: 110
   - sound: 10
     clips:
-    - {fileID: 8300000, guid: fb133de42adb54e68e784c02bc949cd0, type: 3}
-    volume: 0.55
+    - {fileID: 8300000, guid: 349199be3e035ebb950417ab9e43909e, type: 3}
+    - {fileID: 8300000, guid: 32b1970edf845642ad9054ff2fd3f4d3, type: 3}
+    - {fileID: 8300000, guid: 9d9e1bc8ff7858caa899c51ec806a89c, type: 3}
+    volume: 0.7
     bus: 1
     minDistance: 3
     maxDistance: 26
     priority: 90
   - sound: 11
     clips:
-    - {fileID: 8300000, guid: c81fdf3a54fa5444850c06c49affface, type: 3}
-    volume: 0.5
+    - {fileID: 8300000, guid: 349199be3e035ebb950417ab9e43909e, type: 3}
+    - {fileID: 8300000, guid: 32b1970edf845642ad9054ff2fd3f4d3, type: 3}
+    - {fileID: 8300000, guid: 9d9e1bc8ff7858caa899c51ec806a89c, type: 3}
+    volume: 0.65
     bus: 1
     minDistance: 3
     maxDistance: 26
     priority: 90
   - sound: 12
     clips:
-    - {fileID: 8300000, guid: 1c8e27ff634e53c4bbe6a2e6b3e5b20a, type: 3}
-    volume: 0.4
+    - {fileID: 8300000, guid: b57e8f349a10543ca56b77cab0dddad3, type: 3}
+    volume: 0.22
     bus: 1
     minDistance: 2
     maxDistance: 18
     priority: 135
   - sound: 13
     clips:
-    - {fileID: 8300000, guid: 1c8e27ff634e53c4bbe6a2e6b3e5b20a, type: 3}
-    volume: 0.35
+    - {fileID: 8300000, guid: b57e8f349a10543ca56b77cab0dddad3, type: 3}
+    volume: 0.18
     bus: 1
     minDistance: 2
     maxDistance: 18
     priority: 135
   - sound: 14
     clips:
-    - {fileID: 8300000, guid: a574cca25ad75ca2bc61320e4c1dfdef, type: 3}
+    - {fileID: 8300000, guid: a4353dfc23935ff18addcf607ec4f720, type: 3}
     volume: 0.8
     bus: 1
     minDistance: 4
@@ -148,16 +190,16 @@ MonoBehaviour:
     priority: 85
   - sound: 15
     clips:
-    - {fileID: 8300000, guid: d5354b75f864598cafddfa02400e00b4, type: 3}
-    volume: 0.4
+    - {fileID: 8300000, guid: 5d34198e58ca5159bc16361657cff783, type: 3}
+    volume: 0.65
     bus: 1
     minDistance: 4
     maxDistance: 38
     priority: 120
   - sound: 16
     clips:
-    - {fileID: 8300000, guid: 6511e61307cc5bd6b8dc1a194cc5100f, type: 3}
-    volume: 0.45
+    - {fileID: 8300000, guid: 33f1883bd4865da58cc45ead5c3a67ce, type: 3}
+    volume: 0.65
     bus: 1
     minDistance: 4
     maxDistance: 55
@@ -165,7 +207,7 @@ MonoBehaviour:
   - sound: 17
     clips:
     - {fileID: 8300000, guid: bf73f178a4e757dabd5b0406f4b12b21, type: 3}
-    volume: 0.25
+    volume: 0.22
     bus: 1
     minDistance: 3
     maxDistance: 35
@@ -173,15 +215,15 @@ MonoBehaviour:
   - sound: 18
     clips:
     - {fileID: 8300000, guid: 0c716aa3b88b5114b837c87b5d85fb84, type: 3}
-    volume: 0.3
+    volume: 0.22
     bus: 1
     minDistance: 4
     maxDistance: 45
     priority: 150
   - sound: 19
     clips:
-    - {fileID: 8300000, guid: 5743b75a99d65606bd8d2d4c408e64ad, type: 3}
-    volume: 0.09
+    - {fileID: 8300000, guid: 6388a35831ce519d831ee5b0ab3c221c, type: 3}
+    volume: 0.22
     bus: 2
     minDistance: 1
     maxDistance: 30

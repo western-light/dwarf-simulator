@@ -1,10 +1,46 @@
 using DwarfSimulator.Audio;
 using NUnit.Framework;
+using System;
+using System.Reflection;
+using PurrNet.Packing;
+using PurrNet.Utils;
 
 namespace DwarfSimulator.Tests
 {
     public class AudioTests
     {
+        [Test]
+        public void AllSoundIdsRoundTripUsingTheBuiltinBytePacker()
+        {
+            Packer<byte>.RegisterWriter(PackUIntegers.Write);
+            Packer<byte>.RegisterReader(PackUIntegers.Read);
+            Assert.DoesNotThrow(() => Hasher.GetStableHashU32<byte>());
+            foreach (GameSound sound in Enum.GetValues(typeof(GameSound)))
+            {
+                using var packet = new BitPacker();
+                Packer<byte>.Write(packet, (byte)sound);
+                Assert.AreEqual(8, packet.positionInBits);
+                packet.ResetPositionAndMode(true);
+                byte received = byte.MaxValue;
+                Packer<byte>.Read(packet, ref received);
+                Assert.AreEqual(sound, (GameSound)received);
+            }
+        }
+
+        // GameSound lives in an audio assembly without a PurrNet packer. RPCs must
+        // send its byte ID, whose serialization and type hash are already registered.
+        [TestCase(typeof(DwarfSimulator.Player.Player), "MovementSoundServerRpc")]
+        [TestCase(typeof(DwarfSimulator.Player.Player), "MovementSoundObserversRpc")]
+        [TestCase(typeof(DwarfSimulator.Car.CarPlace), "CarSoundObserversRpc")]
+        [TestCase(typeof(DwarfSimulator.Car.LootItem), "LootSoundObserversRpc")]
+        public void SoundRpcUsesRegisteredWireType(Type owner, string name)
+        {
+            var rpc = owner.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(rpc, name);
+            Assert.AreEqual(typeof(byte), rpc.GetParameters()[0].ParameterType,
+                "An audio enum without a registered PurrNet hasher prevents sound events from being sent.");
+        }
+
         [Test]
         public void WalkingUsesDistanceRatherThanFrameCount()
         {

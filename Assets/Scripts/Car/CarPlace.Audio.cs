@@ -24,6 +24,7 @@ namespace DwarfSimulator.Car
 
         private void UpdateAudio()
         {
+            bool engineStarted = false;
             if (isServer && Time.unscaledTime >= _nextAudioState)
             {
                 _nextAudioState = Time.unscaledTime + 0.1f;
@@ -44,11 +45,12 @@ namespace DwarfSimulator.Car
                     Running = running,
                     Grounded = grounded
                 };
-                if (running && !_engineWasRunning)
-                    PlayCarSound(GameSound.EngineStart, transform.position);
+                engineStarted = running && !_engineWasRunning;
                 _engineWasRunning = running;
             }
             _soundEmitter.SetState(_audioState.value, _throttle.value);
+            if (engineStarted)
+                PlayCarSound(GameSound.EngineStart, transform.position);
         }
 
         internal void OnCarCollision(Collision collision)
@@ -66,13 +68,13 @@ namespace DwarfSimulator.Car
         private void PlayCarSound(GameSound sound, Vector3 position, float strength = 1f)
         {
             if (isServer)
-                CarSoundObserversRpc(sound, position, (ushort)Random.Range(0, 65536), strength);
+                CarSoundObserversRpc((byte)sound, position, (ushort)Random.Range(0, 65536), strength);
         }
 
         [ObserversRpc]
-        private void CarSoundObserversRpc(GameSound sound, Vector3 position, ushort seed, float strength)
+        private void CarSoundObserversRpc(byte soundId, Vector3 position, ushort seed, float strength)
         {
-            GameAudio.Play(sound, position, seed, strength);
+            GameAudio.Play((GameSound)soundId, position, seed, strength);
         }
     }
 }

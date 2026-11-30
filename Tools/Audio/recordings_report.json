@@ -1,0 +1,206 @@
+{
+  "manifest_sha256": "4292861c92cb6a090bb7e35b1f17b7c1cceb91850f3f03869462884264e16599",
+  "sources": {
+    "dragon-studio-car-crash-sound-376882.mp3": "99300bec66b8f6d2a37a9034e3c47049ddec75b5983bd98a65556f95e98753e4",
+    "dragon-studio-car-engine-372477.mp3": "e88301a9aa74ed997d3de130b8f2f5193d1fafbdac11f3f85c0f474626002830",
+    "eryliaa-forest-wind-with-birds-singing-364368.mp3": "9f8a7fedfb9faaf1cee8dcc80d9cdc3e00a2e7a59459fe9e494c62f315f08b95",
+    "freesound_community-180904-woodland04-run-steps-skip-jump-clip-47486.mp3": "97c4e666473aa1ddaf95d4f799be0919f28931c4d1e389b301b9225d8a9e220b",
+    "freesound_community-engine-47745.mp3": "0ae17d582a7e8cabec51ff21f415f048342e26373e6e59368ac29a9fe67a321e",
+    "freesound_community-jump-landing-30946.mp3": "46b8a194bf92c1389233472df47b2ca227712a9f1c911ef324722b45e2e80488",
+    "freesound_community-ratchet-socket-wrench-tool-95253.mp3": "6df9f86a7c563d509cea819d565b53614d1b0357c5cf08dbfcca4515fa8b4e3b",
+    "sspsurvival-birds-in-the-forest-wind-noise-of-leaves-10088.mp3": "202a0efdc0a16702a06f76266d374244b34dbf9cef67a14c2965944fbfe7377e",
+    "universfield-body-fall-259680.mp3": "1d4d3db27ce77d5ee083267b487186853f5dc1c56f76d3cdd7f17ce91a796114",
+    "universfield-water-splash-199583.mp3": "6d6b9a8f4c8e801dd2c11eb236c21bdd76e288642230e7b089b308dcb2959f52"
+  },
+  "clips": {
+    "footstep_forest_01": {
+      "seconds": 0.2,
+      "channels": 1,
+      "peak_db": -4.33,
+      "rms_db": -23.0,
+      "sha256": "5927eed656c018a335858b14f00b475cdce67614e530b248716527fba301027e"
+    },
+    "footstep_forest_02": {
+      "seconds": 0.2,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -23.79,
+      "sha256": "d9ebd0a2fcd3c4c1a8aa0b52fef16aa5fa24f1b57c4ba40b631578448e397d99"
+    },
+    "footstep_forest_03": {
+      "seconds": 0.22,
+      "channels": 1,
+      "peak_db": -5.53,
+      "rms_db": -23.01,
+      "sha256": "d18b9f97af9d88b548d4291cc825228de5e7cf0f1d08d640af7c0270769935e0"
+    },
+    "footstep_forest_04": {
+      "seconds": 0.22,
+      "channels": 1,
+      "peak_db": -4.37,
+      "rms_db": -23.0,
+      "sha256": "356a5424704078a795c8dae6c4fc43a35a2bf42a83a828e0ac44149571717cf2"
+    },
+    "footstep_forest_05": {
+      "seconds": 0.22,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -23.5,
+      "sha256": "759de09033ca1f608b163f324d06ece38b2aaf2c1f61580c6e9fb179b43aa86c"
+    },
+    "footstep_forest_06": {
+      "seconds": 0.22,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -24.52,
+      "sha256": "d293dfd3fb95df997d6f3ee292c77213c8f997f46ae27db4ac410be72dd4f3c0"
+    },
+    "footstep_forest_07": {
+      "seconds": 0.2,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -29.22,
+      "sha256": "6e3a8145757bc3937800ac9593ce47287be2a62d66b124b26a8f882e3f073673"
+    },
+    "footstep_forest_08": {
+      "seconds": 0.22,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -27.99,
+      "sha256": "e23e7b248c7b8820ef4b4baebaa89263ccde69bc5b37cddd76deae17f1eb74d4"
+    },
+    "footstep_forest_09": {
+      "seconds": 0.22,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -24.95,
+      "sha256": "e8bc41af40a5ffb855c96cc69ec3d74fc5945731ecc74b123a6ce5da74cb56e4"
+    },
+    "footstep_forest_10": {
+      "seconds": 0.24,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -25.61,
+      "sha256": "746daf1aad3812bb62084b4e399ad720d91688b85c8766d55e5c7294f62f8d98"
+    },
+    "footstep_forest_11": {
+      "seconds": 0.24,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -23.13,
+      "sha256": "ec484b99b6e3116c912e804fb73227419805b44292733a1eb12161d725c351e3"
+    },
+    "footstep_forest_12": {
+      "seconds": 0.24,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -23.12,
+      "sha256": "9c83b48178ec7bd8b1c3c1ee2b61697d42ce750c90f219c0a7588a7752a81cf1"
+    },
+    "jump_takeoff": {
+      "seconds": 0.33,
+      "channels": 1,
+      "peak_db": -5.17,
+      "rms_db": -24.0,
+      "sha256": "bb744b1681abc19804326209efaf00264f302271aaf727fa86e1504f458bcef0"
+    },
+    "landing_01": {
+      "seconds": 0.45,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -23.72,
+      "sha256": "65246f399726eb2660cdece26e6602f3c16530f01bb0f310a0b8c02caf0d77f4"
+    },
+    "landing_02": {
+      "seconds": 0.52,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -24.04,
+      "sha256": "e81598ea7679d6f6f70bfcc3c4715cf2470b504caccef303ff5414bae58b0e32"
+    },
+    "landing_03": {
+      "seconds": 0.53,
+      "channels": 1,
+      "peak_db": -4.46,
+      "rms_db": -23.0,
+      "sha256": "c9fe003f753694511ae7571d272f04e171c23b948af2e092488481c497d659ca"
+    },
+    "landing_04": {
+      "seconds": 0.4913,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -26.87,
+      "sha256": "0490befe38d4b6057247b901993f67cd48c31cbfe21129069882f19cef3204b2"
+    },
+    "landing_05": {
+      "seconds": 0.79,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -27.05,
+      "sha256": "016df07a436c22d04df9dcb31fe502cd60be3fef2fcafb0e5cf0e9ec0971bc71"
+    },
+    "ratchet_01": {
+      "seconds": 0.338,
+      "channels": 1,
+      "peak_db": -5.0,
+      "rms_db": -23.06,
+      "sha256": "c89c0202fe09b8a0a8ac4ea5077f02fa1c76faca1507c3db07488a24d61f6759"
+    },
+    "ratchet_02": {
+      "seconds": 0.3036,
+      "channels": 1,
+      "peak_db": -6.72,
+      "rms_db": -22.64,
+      "sha256": "e42e23819c78ddd56570081cf833b65839adc699fedab53da9b66db33dce4509"
+    },
+    "ratchet_03": {
+      "seconds": 0.3053,
+      "channels": 1,
+      "peak_db": -5.0,
+      "rms_db": -23.85,
+      "sha256": "691e0dfb8f9b37d2cb3db9e8424e41293d8e87fa654405060cbfb1fa5c6c96c9"
+    },
+    "body_fall": {
+      "seconds": 0.3683,
+      "channels": 1,
+      "peak_db": -4.47,
+      "rms_db": -18.5,
+      "sha256": "02ddb549e54147bceff704c4d9bed50d7350f0c406305eaf590b91e04d06d1fe"
+    },
+    "water_splash": {
+      "seconds": 0.54,
+      "channels": 1,
+      "peak_db": -12.17,
+      "rms_db": -25.28,
+      "sha256": "caceae9e3877de31761214c151b6aa09dbe245424d65bf8d02cd21caa4bce6db"
+    },
+    "car_collision": {
+      "seconds": 0.665,
+      "channels": 1,
+      "peak_db": -4.36,
+      "rms_db": -19.61,
+      "sha256": "3100f0bd17a8e9926d624a8422e74a87b21442775c30299e28918670122399e6"
+    },
+    "engine_engage": {
+      "seconds": 0.9378,
+      "channels": 1,
+      "peak_db": -4.0,
+      "rms_db": -20.67,
+      "sha256": "94f4ccb50e95ad1634e349bf77cfbca397b2175a8e59ead4a472895e924c1783"
+    },
+    "engine_idle_loop": {
+      "seconds": 2.22,
+      "channels": 1,
+      "peak_db": -13.17,
+      "rms_db": -20.02,
+      "sha256": "394e4f89744c2987e86e2200ad24af39c297ca79942075ae358699a063e13ca3"
+    },
+    "forest_ambience_loop": {
+      "seconds": 36.0,
+      "channels": 2,
+      "peak_db": -6.0,
+      "rms_db": -26.86,
+      "sha256": "d9a14e0003998385a921b6301d5a80ae7784f37c68ba41ac7a710603f2dbad40"
+    }
+  }
+}

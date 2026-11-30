@@ -18,13 +18,41 @@ Les boucles moteur, roulement et dérapage suivent un état compact de la voitur
 publié par le serveur dix fois par seconde, avec des transitions lissées.
 
 Le catalogue [GameAudioLibrary](Assets/Resources/Audio/GameAudioLibrary.asset)
-référence les fichiers fournis pour la musique et le ramassage. Les autres sons
-sont une première palette synthétique originale, placée dans
-`Assets/Audio/SFX/Generated`, remplaçable dans ce catalogue par des enregistrements.
-Le script `python3 Tools/Audio/generate_placeholders.py` permet de les régénérer.
-Les pas distinguent terre, pierre, bois, métal et eau d'après le collider et son
-matériau ; ajouter `SurfaceAudio` à un sol ou à son parent permet de choisir
-explicitement sa surface. Les terrains utilisent la terre par défaut.
+utilise les enregistrements fournis dans `Assets/Audio`. Les MP3 originaux sont
+conservés ; les extraits prêts pour le jeu sont dans `Assets/Audio/SFX/Prepared`.
+Les pistes contenant plusieurs événements sont découpées : chaque pas,
+réception ou geste de cliquet possède son propre clip, choisi par la variante
+déjà synchronisée sur le réseau. Les boucles utilisent des fondus aux raccords.
+
+| Usage | Enregistrement et préparation |
+| --- | --- |
+| Pas | 12 impacts individuels de la piste woodland/run/steps/skip/jump |
+| Saut et réception | Décollage woodland et 5 réceptions isolées de jump-landing |
+| Eau | Attaque du splash, raccourcie pour un pas sans longue traîne |
+| Chocs, lâcher de butin, sièges | Body-fall, avec des volumes adaptés à chaque usage |
+| Installer/démonter | 3 gestes séparés de ratchet/socket-wrench |
+| Collision de voiture | Car-crash, silence et traîne superflue retirés |
+| Moteur | Attaque car-engine, puis boucle stable de engine-47745 |
+| Ambiance | Les deux prises forêt/vent/oiseaux assemblées avec des fondus |
+| Ramassage et musique | Les fichiers d'origine déjà intégrés |
+
+Les surfaces terre, pierre, bois et métal partagent pour l'instant les pas
+woodland, faute de prises dédiées. L'eau dispose de son splash. `SurfaceAudio`
+sur un sol ou son parent permet toujours de choisir le profil. Les deux boucles
+de pneus et de dérapage dans `Assets/Audio/SFX/Generated` sont provisoirement
+synthétiques, en attendant des enregistrements adaptés. Tous les autres effets
+utilisent les prises fournies.
+
+Les identifiants de sons transitent comme des octets dans les RPC : le catalogue
+audio reste indépendant de PurrNet et ne nécessite pas de sérialiseur réseau
+pour son enum. Les boucles de voiture continuent à être mises à jour avant
+l'émission des effets ponctuels.
+
+Les sources, les intervalles exacts et les affectations sont documentés dans
+`Tools/Audio/recordings.json`. Pour reconstruire les extraits :
+`python3 Tools/Audio/prepare_recordings.py` (libsndfile et libsamplerate requis,
+sans paquet Python). Pour contrôler les empreintes des sources, les clips et
+les références du catalogue : `python3 Tools/Audio/prepare_recordings.py --check`.
 
 Pour vérifier en multijoueur : avec un hôte et un client, marcher, courir,
 sauter, ramasser et lâcher un objet, installer une amélioration, entrer dans

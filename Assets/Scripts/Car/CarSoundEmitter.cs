@@ -22,7 +22,7 @@ namespace DwarfSimulator.Car
             _skid ??= GameAudio.CreateLoop(GameSound.SkidLoop, transform);
             float speed = state.Speed * 0.5f;
             float revs = state.Revs / 255f;
-            _engine?.Set(state.Running ? 0.3f + throttle * 0.45f + revs * 0.25f : 0f, 0.65f + revs * 1.65f);
+            _engine?.Set(state.Running ? 0.55f + throttle * 0.3f + revs * 0.15f : 0f, 0.65f + revs * 1.65f);
             _rolling?.Set(state.Grounded ? Mathf.InverseLerp(0.5f, 24f, speed) : 0f, 0.7f + Mathf.Clamp01(speed / 35f));
             _skid?.Set(state.Skid / 255f, 0.85f + Mathf.Clamp01(speed / 45f) * 0.3f);
         }
