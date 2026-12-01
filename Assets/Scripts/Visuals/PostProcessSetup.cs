@@ -30,7 +30,7 @@ namespace DwarfSimulator.Visuals
             _profile.name = "Runtime Post Process";
 
             var tonemapping = _profile.Add<Tonemapping>(true);
-            tonemapping.mode.Override(TonemappingMode.ACES);
+            tonemapping.mode.Override(TonemappingMode.Neutral);
 
             var bloom = _profile.Add<Bloom>(true);
             bloom.threshold.Override(0.9f);
@@ -38,11 +38,15 @@ namespace DwarfSimulator.Visuals
             bloom.scatter.Override(0.65f);
 
             var colors = _profile.Add<ColorAdjustments>(true);
-            colors.contrast.Override(8f);
-            colors.saturation.Override(12f);
+            colors.postExposure.Override(0.1f);
+            colors.contrast.Override(12f);
+            colors.saturation.Override(30f);
+
+            var shadows = _profile.Add<ShadowsMidtonesHighlights>(true);
+            shadows.shadows.Override(new Vector4(0.9f, 0.92f, 1.08f, 0.12f));
 
             var vignette = _profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.25f);
+            vignette.intensity.Override(0.18f);
             vignette.smoothness.Override(0.45f);
 
             var volume = gameObject.AddComponent<Volume>();
