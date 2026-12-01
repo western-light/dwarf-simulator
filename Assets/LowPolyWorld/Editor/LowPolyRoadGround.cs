@@ -17,8 +17,10 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             if (source == null)
                 return;
 
-            foreach (var terrain in source.GetComponentsInChildren<LowPolyTerrainMesh>())
+            foreach (var terrain in Resources.FindObjectsOfTypeAll<LowPolyTerrainMesh>())
             {
+                if (terrain.gameObject.scene != road.gameObject.scene || !terrain.isActiveAndEnabled) continue;
+                terrain.CacheComponents();
                 if (terrain.sourceTerrain != source || terrain.meshRenderer == null ||
                     !terrain.meshRenderer.enabled || terrain.meshFilter == null)
                     continue;
@@ -27,7 +29,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 if (mesh == null || !mesh.isReadable)
                     continue;
 
-                surface = new LowPolyTerrainSurface(terrain.meshFilter);
+                surface = LowPolyTerrainSurface.GetCached(terrain.meshFilter);
                 break;
             }
         }
@@ -40,7 +42,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             {
                 foreach (Terrain terrain in root.GetComponentsInChildren<Terrain>())
                 {
-                    if (terrain.terrainData == null || terrain.GetComponentInParent<LowPolyRoad>() != null)
+                    if (terrain.terrainData == null || !terrain.gameObject.activeInHierarchy || terrain.GetComponentInParent<LowPolyRoad>() != null)
                         continue;
                     int coverage = 0;
                     Vector3 origin = terrain.transform.position;

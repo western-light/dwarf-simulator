@@ -6,6 +6,9 @@ Shader "Dwarf Simulator/Low Poly Vertex Color"
         _AmbientStrength ("Lumiere ambiante", Range(0,1)) = 0.42
         _LightStrength ("Lumiere directe", Range(0,2)) = 0.85
         [Toggle(_RECEIVE_SHADOWS)] _ReceiveShadows ("Recevoir les ombres URP", Float) = 0
+        [HideInInspector] _SrcBlend ("Source blend", Float) = 1
+        [HideInInspector] _DstBlend ("Destination blend", Float) = 0
+        [HideInInspector] _ZWrite ("Depth write", Float) = 1
     }
 
     SubShader
@@ -21,6 +24,8 @@ Shader "Dwarf Simulator/Low Poly Vertex Color"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            Blend [_SrcBlend] [_DstBlend]
+            ZWrite [_ZWrite]
 
             HLSLPROGRAM
             #pragma vertex Vert
@@ -28,6 +33,7 @@ Shader "Dwarf Simulator/Low Poly Vertex Color"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _SHADOWS_SOFT
             #pragma shader_feature_local _RECEIVE_SHADOWS
+            #pragma shader_feature_local _FIELD_FADE
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -79,7 +85,11 @@ Shader "Dwarf Simulator/Low Poly Vertex Color"
                 half3 direct = mainLight.color * ndotl * mainLight.shadowAttenuation * _LightStrength;
                 half3 color = input.color.rgb * (ambient + direct);
                 color = MixFog(color, input.fogFactor);
-                return half4(color, 1.0h);
+                #if defined(_FIELD_FADE)
+                    return half4(color, saturate(input.color.a));
+                #else
+                    return half4(color, 1.0h);
+                #endif
             }
             ENDHLSL
         }
