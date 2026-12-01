@@ -11,6 +11,7 @@ namespace DwarfSimulator.Visuals
         private ChromaticAberration _aberration;
         private Bloom _bloom;
         private Vignette _vignette;
+        private ColorAdjustments _colors;
 
         public static CinematicGrade Begin(float bloom = 1.3f, float vignette = 0.34f)
         {
@@ -29,10 +30,10 @@ namespace DwarfSimulator.Visuals
             _bloom.intensity.Override(bloomIntensity);
             _bloom.scatter.Override(0.72f);
 
-            var colors = _profile.Add<ColorAdjustments>(true);
-            colors.postExposure.Override(0.25f);
-            colors.contrast.Override(10f);
-            colors.saturation.Override(16f);
+            _colors = _profile.Add<ColorAdjustments>(true);
+            _colors.postExposure.Override(0.25f);
+            _colors.contrast.Override(10f);
+            _colors.saturation.Override(16f);
 
             _vignette = _profile.Add<Vignette>(true);
             _vignette.intensity.Override(vignetteIntensity);
@@ -58,6 +59,12 @@ namespace DwarfSimulator.Visuals
         {
             if (_aberration != null)
                 _aberration.intensity.value = Mathf.Clamp01(intensity);
+        }
+
+        public void SetExposure(float exposure)
+        {
+            if (_colors != null)
+                _colors.postExposure.value = exposure;
         }
 
         public void SetBloom(float intensity)

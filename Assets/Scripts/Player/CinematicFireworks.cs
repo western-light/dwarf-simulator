@@ -7,7 +7,7 @@ namespace DwarfSimulator.Player
 {
     public sealed class CinematicFireworks : MonoBehaviour
     {
-        public enum Style { Peony, Willow, Glitter, Ring }
+        public enum Style { Peony, Willow, Glitter, Ring, Heart, Double }
 
                 private const int BurstLightCount = 3;
 
@@ -25,6 +25,7 @@ namespace DwarfSimulator.Player
             public Color Color;
             public float Scale;
             public bool Shockwave;
+            public bool Echo;
         }
 
         private static float Gravity => Mathf.Max(1f, Mathf.Abs(Physics.gravity.y));
@@ -36,7 +37,8 @@ namespace DwarfSimulator.Player
         private readonly List<Material> _materials = new();
         private readonly List<Light> _burstLights = new();
         private readonly float[] _burstLevels = new float[BurstLightCount];
-        private ParticleSystem _rocket, _peony, _willow, _glitter, _flare, _rings, _pillar, _dust, _confetti;
+        private ParticleSystem _rocket, _peony, _willow, _glitter, _flare, _rings, _pillar, _dust, _confetti, _fountains, _beams;
+        private Transform _viewer;
         private Light _fireLight;
         private Mesh _quad;
         private int _nextLight;
@@ -55,6 +57,7 @@ namespace DwarfSimulator.Player
         private void Build(Vector3 origin, Transform followCamera)
         {
             _origin = origin;
+            _viewer = followCamera;
             Shader shader = Shader.Find("DwarfSimulator/CinematicSpark") ?? Shader.Find("Sprites/Default");
             Material glow = Additive(shader, GlowTexture(), 1.5f);
             Material spark = Additive(shader, SparkTexture(), 2.6f);
@@ -64,15 +67,15 @@ namespace DwarfSimulator.Player
 
             _rocket = MakeSystem("Rockets", spark, 96, 1f);
             Trail(_rocket, .55f, 1f, .5f, false);
-            _peony = MakeSystem("Peony", spark, 5000, .1f);
+            _peony = MakeSystem("Peony", spark, 9000, .1f);
             Drag(_peony, 1.55f);
             Fade(_peony, .55f, .35f);
             Trail(_peony, .3f, .45f, .22f, false);
-            _willow = MakeSystem("Willow", spark, 3000, .42f);
+            _willow = MakeSystem("Willow", spark, 6000, .42f);
             Drag(_willow, 1.9f);
             Fade(_willow, .7f, .25f);
             Trail(_willow, 1.1f, .55f, .28f, false);
-            _glitter = MakeSystem("Glitter", spark, 3500, .22f);
+            _glitter = MakeSystem("Glitter", spark, 7000, .22f);
             Drag(_glitter, 1.2f);
             Twinkle(_glitter);
             _flare = MakeSystem("Flares", glow, 64, 0f);
@@ -83,6 +86,8 @@ namespace DwarfSimulator.Player
             Fade(_rings, .2f, .8f);
             Grow(_rings, .02f, 1f, 150f);
             BuildPillar(glow);
+            BuildFountains(spark);
+            BuildBeams(glow);
             _dust = Ambient("Golden dust", spark, followCamera, 1800, new Vector3(80f, 12f, 80f), new Vector3(0f, 8f, 0f));
             BuildConfetti(confettiMaterial, followCamera);
 
@@ -139,6 +144,33 @@ namespace DwarfSimulator.Player
             _pending.Add(new Pending { Time = Time.time + delay, Position = _origin + Vector3.up * .5f, Scale = 1f, Shockwave = true });
         }
 
+        public void SetFountains(float rate)
+        {
+            var emission = _fountains.emission;
+            emission.rateOverTime = rate;
+        }
+
+        public void SetBurstSpeed(float speed)
+        {
+            foreach (var system in new[] { _peony, _willow, _glitter, _flare, _fountains })
+            {
+                var main = system.main;
+                main.simulationSpeed = speed;
+            }
+        }
+
+        public void Beam(Vector3 direction, float lifetime, Color color, float width)
+        {
+            _beams.Emit(new ParticleSystem.EmitParams
+            {
+                position = _origin + direction.normalized * 110f,
+                velocity = direction.normalized,
+                startLifetime = lifetime,
+                startSize = width,
+                startColor = color
+            }, 1);
+        }
+
         public void SetPillar(float rate)
         {
             var emission = _pillar.emission;
@@ -165,6 +197,8 @@ namespace DwarfSimulator.Player
             SetPillar(0f);
             SetDust(0f);
             SetConfetti(0f);
+            SetFountains(0f);
+            SetBurstSpeed(1f);
             _fireLight.intensity = 0f;
             _dust.transform.SetParent(transform, true);
             _confetti.transform.SetParent(transform, true);
@@ -222,32 +256,53 @@ namespace DwarfSimulator.Player
                 position = position,
                 velocity = Vector3.zero,
                 startLifetime = .55f,
-                startSize = 34f * shell.Scale,
+                startSize = 60f * shell.Scale,
                 startColor = Color.Lerp(shell.Color, Color.white, .55f)
+            }, 1);
+            _flare.Emit(new ParticleSystem.EmitParams
+            {
+                position = position,
+                velocity = Vector3.zero,
+                startLifetime = .3f,
+                startSize = 70f * shell.Scale,
+                startColor = Color.white
             }, 1);
             Flash(position, shell.Color, shell.Scale);
             Color second = Palette[Random.Range(0, Palette.Length)];
             Quaternion tilt = Random.rotation;
+            float k = shell.Scale;
             switch (shell.Style)
             {
                 case Style.Peony:
-                    Sphere(_peony, position, shell.Color, second, 150, 24f * shell.Scale, 30f * shell.Scale, 2.3f, 3f, tilt);
-                    Sphere(_glitter, position, Color.white, shell.Color, 40, 6f, 20f * shell.Scale, 1.4f, 2f, tilt);
+                    Sphere(_peony, position, shell.Color, second, 260, 34f * k, 46f * k, 2.5f, 3.3f, tilt);
+                    Sphere(_glitter, position, Color.white, shell.Color, 70, 8f, 30f * k, 1.6f, 2.4f, tilt);
                     break;
                 case Style.Willow:
                     Color gold = new Color(1f, .74f, .3f);
-                    Sphere(_willow, position, gold, Color.Lerp(gold, Color.white, .4f), 120, 16f * shell.Scale, 26f * shell.Scale, 4f, 5.4f, tilt);
+                    Sphere(_willow, position, gold, Color.Lerp(gold, Color.white, .4f), 200, 26f * k, 44f * k, 4.5f, 6f, tilt);
+                    Sphere(_glitter, position, Color.white, gold, 60, 6f, 26f * k, 2f, 3f, tilt);
                     break;
                 case Style.Glitter:
-                    Sphere(_glitter, position, Color.white, shell.Color, 130, 8f, 30f * shell.Scale, 1.6f, 2.6f, tilt);
-                    Sphere(_peony, position, shell.Color, shell.Color, 50, 14f, 18f, 2f, 2.6f, tilt);
+                    Sphere(_glitter, position, Color.white, shell.Color, 220, 10f, 46f * k, 1.8f, 2.9f, tilt);
+                    Sphere(_peony, position, shell.Color, shell.Color, 90, 20f, 28f * k, 2.2f, 3f, tilt);
+                    break;
+                case Style.Heart:
+                    Quaternion facing = _viewer ? Quaternion.LookRotation(_viewer.position - position, Vector3.up) : tilt;
+                    Heart(_peony, position, shell.Color, 170, 40f * k, 3f, facing);
+                    Sphere(_glitter, position, Color.white, shell.Color, 60, 3f, 14f, 1.6f, 2.4f, facing);
+                    break;
+                case Style.Double:
+                    Sphere(_peony, position, shell.Color, shell.Color, 200, 34f * k, 42f * k, 2.6f, 3.3f, tilt);
+                    _pending.Add(new Pending { Time = Time.time + .55f, Style = Style.Glitter, Position = position, Color = second, Scale = shell.Scale * .8f, Echo = true });
                     break;
                 default:
-                    Circle(_peony, position, shell.Color, second, 84, 28f * shell.Scale, 2.4f, tilt);
-                    Sphere(_glitter, position, Color.white, shell.Color, 40, 3f, 12f, 1.4f, 2f, tilt);
+                    Circle(_peony, position, shell.Color, second, 130, 44f * k, 2.8f, tilt);
+                    Circle(_peony, position, second, shell.Color, 70, 24f * k, 2.4f, tilt);
+                    Sphere(_glitter, position, Color.white, shell.Color, 70, 4f, 16f, 1.6f, 2.4f, tilt);
                     break;
             }
-            Burst?.Invoke(position, shell.Color, shell.Scale, shell.Style);
+            if (!shell.Echo)
+                Burst?.Invoke(position, shell.Color, shell.Scale, shell.Style);
         }
 
         private static void Sphere(ParticleSystem system, Vector3 position, Color first, Color second, int count,
@@ -267,6 +322,27 @@ namespace DwarfSimulator.Player
                     startLifetime = Random.Range(minLife, maxLife),
                     startSize = Random.Range(.55f, 1.05f),
                     startColor = color
+                }, 1);
+            }
+        }
+
+        private static void Heart(ParticleSystem system, Vector3 position, Color color, int count, float speed,
+            float life, Quaternion facing)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * Mathf.PI * 2f / count;
+                float x = 16f * Mathf.Pow(Mathf.Sin(t), 3f);
+                float y = 13f * Mathf.Cos(t) - 5f * Mathf.Cos(2f * t) - 2f * Mathf.Cos(3f * t) - Mathf.Cos(4f * t);
+                float inner = i % 3 == 0 ? .55f : 1f;
+                Vector3 direction = facing * new Vector3(x, y + 1f, 0f) / 17f * inner;
+                system.Emit(new ParticleSystem.EmitParams
+                {
+                    position = position,
+                    velocity = direction * speed,
+                    startLifetime = life + Random.Range(-.1f, .1f),
+                    startSize = 1.05f,
+                    startColor = inner < 1f ? Color.Lerp(color, Color.white, .6f) : color
                 }, 1);
             }
         }
@@ -406,6 +482,37 @@ namespace DwarfSimulator.Player
             shape.radius = 1.1f;
             _pillar.transform.SetPositionAndRotation(_origin + Vector3.up * .3f, Quaternion.Euler(-90f, 0f, 0f));
             Fade(_pillar, .5f, .65f);
+        }
+
+        private void BuildFountains(Material material)
+        {
+            _fountains = MakeSystem("Fountains", material, 4000, 1f);
+            var main = _fountains.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(20f, 36f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.5f, .9f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, .62f, .2f), new Color(1f, .92f, .6f));
+            var shape = _fountains.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 11f;
+            shape.radius = 11f;
+            shape.radiusThickness = 0f;
+            _fountains.transform.SetPositionAndRotation(_origin + Vector3.up * .3f, Quaternion.Euler(-90f, 0f, 0f));
+            Fade(_fountains, .6f, .5f);
+            Trail(_fountains, .45f, .5f, .3f, false);
+        }
+
+        private void BuildBeams(Material material)
+        {
+            _beams = MakeSystem("Beams", material, 64, 0f);
+            var renderer = _beams.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.lengthScale = 1f;
+            renderer.velocityScale = 110f;
+            renderer.cameraVelocityScale = 0f;
+            renderer.maxParticleSize = 40f;
+            Fade(_beams, .5f, 0f);
         }
 
         private ParticleSystem Ambient(string name, Material material, Transform follow, int max, Vector3 box, Vector3 center)
