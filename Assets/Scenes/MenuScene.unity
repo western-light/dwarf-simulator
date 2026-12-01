@@ -3527,7 +3527,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dee0d9b574c5c0deb9d4a0225d092ba4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Lobby::DwarfSimulator.Lobby.LobbyView
-  _minPlayerCount: 1
+  _minPlayerCount: 2
   _rocks:
   - {fileID: 295961277}
   - {fileID: 2122219860}
