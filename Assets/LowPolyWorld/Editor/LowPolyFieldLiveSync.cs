@@ -35,7 +35,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             EditorSceneManager.sceneOpened += (_, __) => QueueAll();
         }
 
-        private static bool CanSync(LowPolyField field) => field != null && field.liveSync && field.isActiveAndEnabled &&
+        private static bool CanSync(LowPolyField field) => field != null && !LowPolyFieldDrawing.IsDrawing(field) && field.liveSync && field.isActiveAndEnabled &&
             !EditorUtility.IsPersistent(field) && field.gameObject.scene.IsValid() && field.gameObject.scene.isLoaded;
 
         internal static void Queue(LowPolyField field, bool syncHeight = false)
@@ -104,6 +104,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                         if (item.Value && item.Key.terrainSource != null)
                             item.Key.terrainSource.terrainData?.SyncHeightmap();
                         Build(item.Key, true);
+                        break; // Spread large parcels over editor frames instead of blocking on every field.
                     }
                     catch (Exception exception)
                     {

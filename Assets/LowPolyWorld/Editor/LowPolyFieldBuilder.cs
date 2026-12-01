@@ -19,16 +19,24 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             private readonly List<Vector3> normals = new List<Vector3>();
             private readonly List<Color> colors = new List<Color>();
             private readonly List<int> indices = new List<int>();
+            private readonly List<Vector2> uv = new List<Vector2>();
+            private readonly Vector2 across, origin;
             private readonly LowPolyField border;
             private readonly List<Vector2> boundary;
             internal int Count => vertices.Count;
 
             internal MeshData(Transform transform, LowPolyField border = null, List<Vector2> boundary = null)
             {
-                toLocal = transform.worldToLocalMatrix;
-                toLocalNormal = transform.localToWorldMatrix.transpose;
+                toLocal = transform != null ? transform.worldToLocalMatrix : Matrix4x4.identity;
+                toLocalNormal = transform != null ? transform.localToWorldMatrix.transpose : Matrix4x4.identity;
                 this.border = border;
                 this.boundary = boundary;
+                if (border != null)
+                {
+                    Vector3 direction = transform.TransformDirection(Quaternion.Euler(0, border.rowAngle, 0) * Vector3.forward);
+                    across = new Vector2(direction.z, -direction.x).normalized;
+                    origin = LowPolyFieldGeometry.XZ(transform.position);
+                }
             }
 
             internal void Face(Vector3 a, Vector3 b, Vector3 c, Color color, bool doubleSided = false)
@@ -60,7 +68,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 float distance = Mathf.Min(LowPolyFieldGeometry.DistanceToBoundary(boundary, LowPolyFieldGeometry.XZ(a)),
                     Mathf.Min(LowPolyFieldGeometry.DistanceToBoundary(boundary, LowPolyFieldGeometry.XZ(b)),
                         LowPolyFieldGeometry.DistanceToBoundary(boundary, LowPolyFieldGeometry.XZ(c))));
-                float step = Mathf.Clamp(border.borderBlendWidth * 0.35f, 0.2f, 1.25f);
+                float step = Mathf.Clamp(border.borderBlendWidth * 0.85f, 0.6f, 3f);
                 if (depth < 14 && longest > step && distance < border.borderBlendWidth * 1.75f + longest)
                 {
                     if (ab >= bc && ab >= ca)
@@ -99,6 +107,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 vertices.Add(toLocal.MultiplyPoint3x4(point));
                 normals.Add(normal);
                 colors.Add(color);
+                uv.Add(new Vector2(Vector2.Dot(LowPolyFieldGeometry.XZ(point) - origin, across), 0));
             }
 
             internal Mesh Create(string name)
@@ -107,6 +116,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 mesh.SetVertices(vertices);
                 mesh.SetNormals(normals);
                 mesh.SetColors(colors);
+                mesh.SetUVs(0, uv);
                 mesh.SetTriangles(indices, 0);
                 mesh.RecalculateBounds();
                 return mesh;
@@ -123,7 +133,11 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         }
 
         internal static bool TryCreateMeshes(LowPolyField field, out Mesh soil, out Mesh corn,
-            out List<Vector3> roots, out Terrain source, out string message)
+            out List<Vector3> roots, out Terrain source, out string message) =>
+            TryCreateGeometry(field, out soil, out corn, out roots, out source, out message, false);
+
+        private static bool TryCreateGeometry(LowPolyField field, out Mesh soil, out Mesh corn,
+            out List<Vector3> roots, out Terrain source, out string message, bool templates)
         {
             soil = null;
             corn = null;
@@ -167,8 +181,6 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             var soilData = new MeshData(field.transform, field, boundary);
             var a = new Vector3[16];
             var b = new Vector3[16];
-            var bandA = new Vector3[16];
-            var bandB = new Vector3[16];
             for (int t = 0; t < triangles.Count; t += 3)
                 for (int p = 0; p < outlineTriangles.Count; p += 3)
                 {
@@ -185,39 +197,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                         continue;
                     Color tint = field.soilColor * (1f + (Noise(t, p, field.seed) - 0.5f) * field.soilVariation);
                     tint.a = 1f;
-                    if (!field.showFurrows)
-                        AddPolygon(soilData, b, count, tint, field.surfaceOffset);
-                    else
-                    {
-                        float min = float.PositiveInfinity;
-                        float max = float.NegativeInfinity;
-                        for (int i = 0; i < count; i++)
-                        {
-                            float position = Vector2.Dot(LowPolyFieldGeometry.XZ(b[i]) - origin, across);
-                            min = Mathf.Min(min, position);
-                            max = Mathf.Max(max, position);
-                        }
-                        float spacing = Mathf.Max(0.3f, field.rowSpacing);
-                        int first = Mathf.FloorToInt(min / spacing) - 1;
-                        int last = Mathf.CeilToInt(max / spacing);
-                        if ((long)last - first > 10000)
-                        {
-                            message = "Le champ demande trop de sillons. Augmente Row Spacing ou reduis le contour.";
-                            return false;
-                        }
-                        float width = Mathf.Clamp(field.furrowWidth, 0.01f, spacing * 0.8f);
-                        float anchor = Vector2.Dot(origin, across);
-                        for (int row = first; row <= last; row++)
-                        {
-                            float center = anchor + row * spacing;
-                            AddBand(soilData, b, count, bandA, bandB, across, center - width * 0.5f,
-                                center + width * 0.5f, field.furrowColor, field.surfaceOffset);
-                            AddBand(soilData, b, count, bandA, bandB, across, center + width * 0.5f,
-                                center + spacing - width * 0.5f, tint, field.surfaceOffset);
-                            if (soilData.Count > MaximumVertices)
-                                break;
-                        }
-                    }
+                    AddPolygon(soilData, b, count, tint, field.surfaceOffset);
                     if (soilData.Count > MaximumVertices)
                     {
                         message = "Le sol du champ est trop detaille. Augmente l'espacement des sillons ou reduis la parcelle.";
@@ -229,9 +209,9 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 message = "Le contour ne recouvre pas le Terrain source.";
                 return false;
             }
-            var cornData = new MeshData(field.transform);
-            for (int i = 0; i < roots.Count; i++)
-                AddCorn(cornData, roots[i], field, i);
+            var cornData = new MeshData(templates ? null : field.transform);
+            if (templates) { if (field.plantCorn) AddCorn(cornData, Vector3.zero, field, 0); }
+            else for (int i = 0; i < roots.Count; i++) AddCorn(cornData, roots[i], field, i);
             soil = soilData.Create("LP_Field_Soil_" + field.name);
             corn = cornData.Create("LP_Field_Corn_" + field.name);
             message = $"Champ genere : {roots.Count} plant(s) de mais. Le sol suit le relief dans le contour.";
@@ -259,14 +239,6 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             return LowPolyFieldGeometry.Clip(input, count, output, normal, Vector2.Dot(a, normal));
         }
 
-        private static void AddBand(MeshData mesh, Vector3[] polygon, int count, Vector3[] a, Vector3[] b,
-            Vector2 across, float min, float max, Color color, float offset)
-        {
-            int clipped = LowPolyFieldGeometry.Clip(polygon, count, a, across, min);
-            clipped = LowPolyFieldGeometry.Clip(a, clipped, b, -across, -max);
-            AddPolygon(mesh, b, clipped, color, offset);
-        }
-
         private static void AddPolygon(MeshData mesh, Vector3[] polygon, int count, Color tint, float offset)
         {
             Vector3 lift = Vector3.up * offset;
@@ -289,7 +261,10 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         {
             message = null;
             if (!field.plantCorn)
+            {
+                field.generatedRowSpacing = field.rowSpacing;
                 return true;
+            }
             Vector2 min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
             Vector2 max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
             foreach (Vector2 point in boundary)
@@ -300,16 +275,22 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             }
             float rowSpacing = Mathf.Max(0.3f, field.rowSpacing);
             float plantSpacing = Mathf.Max(0.25f, field.plantSpacing);
+            int maximum = Mathf.Clamp(field.maximumPlants, 1, 250000);
+            float candidates = (max.x - min.x + rowSpacing * 2f) * (max.y - min.y + plantSpacing * 2f) / (rowSpacing * plantSpacing);
+            float area = 0f;
+            for (int i = 0; i < boundary.Count; i++)
+                area += LowPolyFieldGeometry.Cross(boundary[i] - origin, boundary[(i + 1) % boundary.Count] - origin);
+            float expectedPlants = Mathf.Abs(area) * 0.5f / (rowSpacing * plantSpacing);
+            // Concave parcels should not lose density because their bounding rectangle contains empty land.
+            float densityScale = Mathf.Max(1f, Mathf.Sqrt(expectedPlants / Mathf.Max(1f, maximum * 0.98f)));
+            densityScale = Mathf.Max(densityScale, Mathf.Sqrt(candidates / 2000000f));
+            rowSpacing *= densityScale;
+            plantSpacing *= densityScale;
+            field.generatedRowSpacing = rowSpacing;
             int firstRow = Mathf.FloorToInt(min.x / rowSpacing);
             int lastRow = Mathf.CeilToInt(max.x / rowSpacing);
             int firstPlant = Mathf.FloorToInt(min.y / plantSpacing);
             int lastPlant = Mathf.CeilToInt(max.y / plantSpacing);
-            if (((long)lastRow - firstRow + 1) * ((long)lastPlant - firstPlant + 1) > 250000)
-            {
-                message = "Trop de positions a evaluer. Augmente Row Spacing / Plant Spacing ou reduis la parcelle.";
-                return false;
-            }
-            int maximum = Mathf.Clamp(field.maximumPlants, 1, 20000);
             for (int row = firstRow; row <= lastRow; row++)
                 for (int plant = firstPlant; plant <= lastPlant; plant++)
                 {
@@ -326,11 +307,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                         continue;
                     root.y = height + field.surfaceOffset;
                     roots.Add(root);
-                    if (roots.Count > maximum)
-                    {
-                        message = $"Le champ depasse la limite de {maximum} plants. Augmente les espacements ou Maximum Plants.";
-                        return false;
-                    }
+                    if (roots.Count >= maximum) return true;
                 }
             return true;
         }
@@ -361,10 +338,10 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             {
                 float angle = yaw + i * 2.45f;
                 Vector3 direction = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-                Vector3 width = Vector3.Cross(Vector3.up, direction) * height * 0.045f;
+                Vector3 width = Vector3.Cross(Vector3.up, direction) * height * 0.065f;
                 Vector3 start = root + Vector3.up * height * (0.18f + i * 0.105f);
-                Vector3 middle = start + direction * height * 0.17f + Vector3.up * height * 0.09f;
-                Vector3 tip = start + direction * height * (0.33f - i * 0.018f) + Vector3.up * height * 0.025f;
+                Vector3 middle = start + direction * height * 0.22f + Vector3.up * height * 0.09f;
+                Vector3 tip = start + direction * height * (0.40f - i * 0.018f) + Vector3.up * height * 0.025f;
                 mesh.Face(start, middle - width, middle + width, leaf, true);
                 mesh.Face(middle - width, tip, middle + width, leaf * 0.94f, true);
             }
@@ -400,17 +377,9 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 
         internal static bool TryBuild(LowPolyField field, out string message, bool liveUpdate = false)
         {
-            if (!liveUpdate && field != null && field.terrainSource != null && field.terrainSource.terrainData != null)
-            {
-                field.terrainSource.terrainData.SyncHeightmap();
-                if (field.followLowPolySurface)
-                    foreach (LowPolyTerrainMesh terrain in Resources.FindObjectsOfTypeAll<LowPolyTerrainMesh>())
-                        if (terrain.sourceTerrain == field.terrainSource && terrain.gameObject.scene == field.gameObject.scene &&
-                            terrain.GetComponent<MeshRenderer>().enabled)
-                            LowPolyWorldMeshBuilder.BuildTerrain(terrain, liveUpdate: true);
-            }
-            if (!TryCreateMeshes(field, out Mesh soil, out Mesh corn, out List<Vector3> roots,
-                out Terrain source, out message))
+            if (!liveUpdate) LowPolyTerrainLiveSync.FlushPending();
+            if (!TryCreateGeometry(field, out Mesh soil, out Mesh corn, out List<Vector3> roots,
+                out Terrain source, out message, true))
                 return false;
             Material material = field.GetComponent<MeshRenderer>().sharedMaterial;
             if (material == null || material.shader == null || material.shader.name != "Dwarf Simulator/Low Poly Vertex Color" ||
@@ -433,6 +402,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 {
                     field.generatedSoilGuid = null;
                     field.generatedCornGuid = null;
+                    field.generatedCornFarGuid = null;
                     break;
                 }
             filter.sharedMesh = LowPolyWorldMeshBuilder.SaveMesh(soil, field.name + "_Soil", ref field.generatedSoilGuid, !liveUpdate);
@@ -456,10 +426,28 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             cornFilter.sharedMesh = LowPolyWorldMeshBuilder.SaveMesh(corn, field.name + "_Corn", ref field.generatedCornGuid, !liveUpdate);
             cornRenderer.sharedMaterial = material;
             cornRenderer.receiveShadows = false;
+            cornRenderer.enabled = false;
+            crops.layer = field.gameObject.layer;
+            LowPolyFieldPlants plants = crops.GetComponent<LowPolyFieldPlants>();
+            if (plants == null) plants = liveUpdate ? crops.AddComponent<LowPolyFieldPlants>() : Undo.AddComponent<LowPolyFieldPlants>(crops);
+            else if (!liveUpdate) Undo.RecordObject(plants, UndoLabel);
+            plants.hideFlags = HideFlags.HideInInspector;
+            plants.roots = roots.ConvertAll(field.transform.InverseTransformPoint).ToArray();
+            plants.nearMesh = cornFilter.sharedMesh;
+            plants.farMesh = LowPolyWorldMeshBuilder.SaveMesh(CreateFarCorn(field), field.name + "_CornFar", ref field.generatedCornFarGuid, !liveUpdate);
+            if (!material.enableInstancing) { material.enableInstancing = true; EditorUtility.SetDirty(material); }
+            plants.material = material;
+            plants.seed = field.seed;
+            plants.variation = field.plantVariation;
+            plants.detailDistance = Mathf.Max(5f, field.cornDetailDistance);
+            plants.viewDistance = Mathf.Max(plants.detailDistance, field.cornViewDistance);
+            plants.plantHeight = field.cornHeight * (1f + field.plantVariation);
+            plants.Invalidate();
+            field.ApplySurfaceSettings();
             crops.SetActive(field.plantCorn && roots.Count > 0);
             field.terrainSource = source;
             field.generatedPlantCount = roots.Count;
-            foreach (Object changed in new Object[] { field, filter, renderer, crops, crops.transform, cornFilter, cornRenderer })
+            foreach (Object changed in new Object[] { field, filter, renderer, crops, crops.transform, cornFilter, cornRenderer, plants })
             {
                 EditorUtility.SetDirty(changed);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(changed);
@@ -469,11 +457,41 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             return true;
         }
 
+        private static Mesh CreateFarCorn(LowPolyField field)
+        {
+            var data = new MeshData(null);
+            if (field.plantCorn)
+            {
+                float height = field.cornHeight;
+                Vector3 crown = Vector3.up * height * 0.83f;
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = (i + 0.5f) * Mathf.PI * 0.5f;
+                    float b = (i + 1.5f) * Mathf.PI * 0.5f;
+                    Vector3 sideA = new Vector3(Mathf.Cos(a) * 0.43f, 0.55f, Mathf.Sin(a) * 0.43f) * height;
+                    Vector3 sideB = new Vector3(Mathf.Cos(b) * 0.43f, 0.55f, Mathf.Sin(b) * 0.43f) * height;
+                    data.Face(crown, sideB, sideA, field.leafColor * (0.9f + i * 0.05f), true);
+                    // Close the canopy down to an embedded base. Widened distant instances must
+                    // remain rooted on slopes instead of showing an empty band under their leaves.
+                    Vector3 footA = new Vector3(sideA.x * 0.35f, -height * 0.4f, sideA.z * 0.35f);
+                    Vector3 footB = new Vector3(sideB.x * 0.35f, -height * 0.4f, sideB.z * 0.35f);
+                    Color lowerLeaves = field.leafColor * (0.72f + i * 0.035f);
+                    data.Face(sideA, sideB, footA, lowerLeaves);
+                    data.Face(sideB, footB, footA, lowerLeaves);
+                }
+                // A narrow golden tassel preserves the maize silhouette above the leafy canopy.
+                Vector3 basePoint = Vector3.up * height * 0.78f;
+                data.Face(basePoint - Vector3.right * height * 0.035f, Vector3.up * height,
+                    basePoint + Vector3.right * height * 0.035f, field.cornColor, true);
+            }
+            return data.Create("LP_Field_CornFar_" + field.name);
+        }
+
         private static Material EnsureSoilMaterial(Material baseMaterial)
         {
             const string path = LowPolyWorldMeshBuilder.GeneratedRoot + "/M_LowPolyFieldSoil.mat";
             Material soil = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (soil != null && soil.shader == baseMaterial.shader && soil.IsKeywordEnabled("_FIELD_FADE") &&
+            if (soil != null && soil.shader == baseMaterial.shader && soil.IsKeywordEnabled("_FIELD_FADE") && soil.IsKeywordEnabled("_FIELD_SOIL") &&
                 soil.renderQueue == (int)RenderQueue.Transparent && soil.GetFloat("_ZWrite") == 0f)
                 return soil;
             if (soil == null)
@@ -483,6 +501,9 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             }
             soil.shader = baseMaterial.shader;
             soil.EnableKeyword("_FIELD_FADE");
+            soil.EnableKeyword("_FIELD_SOIL");
+            soil.SetFloat("_DepthBias", -2f);
+            soil.SetFloat("_DepthSlopeBias", -1f);
             soil.SetOverrideTag("RenderType", "Transparent");
             soil.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             soil.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);

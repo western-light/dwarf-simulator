@@ -15,6 +15,13 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             if (DrawDefaultInspector())
                 LowPolyFieldLiveSync.Queue(field);
             EditorGUILayout.Space(8);
+            if (LowPolyFieldDrawing.IsDrawing(field))
+            {
+                LowPolyFieldDrawing.DrawControls();
+                return;
+            }
+            if (GUILayout.Button("Dessiner un nouveau contour par clics", GUILayout.Height(30)))
+                LowPolyFieldDrawing.Begin(field);
             EditorGUILayout.LabelField("Contour libre", EditorStyles.boldLabel);
             editBoundary = GUILayout.Toggle(editBoundary, "Modifier le contour dans la Scene", "Button");
             EditorGUILayout.HelpBox(
@@ -47,7 +54,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         private void OnSceneGUI()
         {
             var field = (LowPolyField)target;
-            if (!editBoundary || field.boundary == null || field.boundary.Count == 0)
+            if (LowPolyFieldDrawing.IsActive || !editBoundary || field.boundary == null || field.boundary.Count == 0)
                 return;
             var boundary = LowPolyFieldBuilder.WorldBoundary(field);
             var ground = new LowPolyFieldGround(field, boundary);
@@ -112,7 +119,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             evt.Use();
         }
 
-        private static bool TryGroundHit(Terrain source, Ray ray, out RaycastHit hit)
+        internal static bool TryGroundHit(Terrain source, Ray ray, out RaycastHit hit)
         {
             TerrainCollider collider = source.GetComponent<TerrainCollider>();
             if (collider != null && collider.enabled && collider.Raycast(ray, out hit, 100000f))

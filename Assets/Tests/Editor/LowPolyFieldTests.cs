@@ -80,6 +80,7 @@ namespace DwarfSimulator.Tests
                 {
                     Track(component, "generatedSoilGuid");
                     Track(component, "generatedCornGuid");
+                    Track(component, "generatedCornFarGuid");
                 }
                 Track(lowPoly, "generatedMeshGuid");
             }
@@ -170,7 +171,7 @@ namespace DwarfSimulator.Tests
         }
 
         [Test]
-        public void CrossingContourAndExcessivePlantCountKeepTheLastValidResult()
+        public void CrossingContourKeepsLastValidResultAndPlantBudgetAdaptsDensity()
         {
             Assert.IsTrue(Build());
             Mesh previous = field.GetComponent<MeshFilter>().sharedMesh;
@@ -184,9 +185,12 @@ namespace DwarfSimulator.Tests
             Assert.AreSame(previous, field.GetComponent<MeshFilter>().sharedMesh);
             CollectionAssert.AreEqual(before, previous.vertices);
             Set(field, "boundary", Outline.ToList());
-            Set(field, "maximumPlants", 1);
-            Assert.IsFalse(Build());
-            CollectionAssert.AreEqual(before, previous.vertices);
+            Set(field, "maximumPlants", 5);
+            Assert.IsTrue(Build());
+            Assert.That((int)Get(field, "generatedPlantCount"), Is.InRange(1, 5));
+            GameObject crops = (GameObject)Get(field, "generatedCorn");
+            Assert.IsFalse(crops.GetComponent<MeshRenderer>().enabled);
+            Assert.IsNotNull(crops.GetComponent(TypeOf("LowPolyFieldPlants")));
         }
 
         [Test]
@@ -331,7 +335,11 @@ namespace DwarfSimulator.Tests
             data.SetHeights(0, 0, heights);
             yield return WaitFor(() => Mathf.Abs(field.GetComponent<MeshFilter>().sharedMesh.bounds.center.y - 14.035f) < 0.01f);
             GameObject crops = (GameObject)Get(field, "generatedCorn");
-            Assert.That(crops.GetComponent<MeshFilter>().sharedMesh.bounds.min.y, Is.EqualTo(14.035f).Within(0.01f));
+            Component instances = crops.GetComponent(TypeOf("LowPolyFieldPlants"));
+            Vector3[] roots = (Vector3[])Get(instances, "roots");
+            Assert.IsNotEmpty(roots);
+            foreach (Vector3 root in roots)
+                Assert.That(root.y, Is.EqualTo(14.035f).Within(0.01f));
         }
 
         [UnityTest]
@@ -374,6 +382,53 @@ namespace DwarfSimulator.Tests
             yield return WaitFor(() => Mathf.Abs(soil.bounds.center.y - 14.035f) < 0.01f);
         }
 
+        [Test]
+        public void ClickDrawingSupportsMoreThanFivePoints()
+        {
+            Invoke("Editor.LowPolyFieldDrawing", "Begin", new object[] { field, false });
+            try
+            {
+                foreach (Vector3 point in new[]
+                {
+                    new Vector3(-10, 0, -10), new Vector3(0, 0, -12), new Vector3(10, 0, -10), new Vector3(12, 0, 0),
+                    new Vector3(10, 0, 10), new Vector3(0, 0, 12), new Vector3(-10, 0, 10), new Vector3(-12, 0, 0)
+                }) Invoke("Editor.LowPolyFieldDrawing", "AddPoint", new object[] { field.transform.TransformPoint(point) });
+                Assert.IsNull(field.GetComponent<MeshFilter>().sharedMesh, "Do not generate a mesh on each click.");
+                Assert.IsTrue((bool)Invoke("Editor.LowPolyFieldDrawing", "Finish", new object[0]));
+                Assert.AreEqual(8, ((List<Vector3>)Get(field, "boundary")).Count);
+                Assert.Greater(field.GetComponent<MeshFilter>().sharedMesh.vertexCount, 0);
+            }
+            finally { Invoke("Editor.LowPolyFieldDrawing", "Cancel", new object[0]); }
+        }
+
+        [Test]
+        public void ClickDrawingCancellationPreservesTheExistingContour()
+        {
+            var before = ((List<Vector3>)Get(field, "boundary")).ToArray();
+            Invoke("Editor.LowPolyFieldDrawing", "Begin", new object[] { field, false });
+            Invoke("Editor.LowPolyFieldDrawing", "AddPoint", new object[] { field.transform.position });
+            Invoke("Editor.LowPolyFieldDrawing", "Cancel", new object[0]);
+            CollectionAssert.AreEqual(before, (List<Vector3>)Get(field, "boundary"));
+            Assert.IsNotNull(field);
+        }
+
+        [Test]
+        public void ClickDrawingRejectsACrossingContourWithoutReplacingTheOldOne()
+        {
+            var before = ((List<Vector3>)Get(field, "boundary")).ToArray();
+            Invoke("Editor.LowPolyFieldDrawing", "Begin", new object[] { field, false });
+            try
+            {
+                foreach (Vector3 point in new[] { new Vector3(-10, 0, -10), new Vector3(10, 0, 10),
+                    new Vector3(-10, 0, 10), new Vector3(10, 0, -10) })
+                    Invoke("Editor.LowPolyFieldDrawing", "AddPoint", new object[] { field.transform.TransformPoint(point) });
+                Assert.IsFalse((bool)Invoke("Editor.LowPolyFieldDrawing", "Finish", new object[0]));
+                CollectionAssert.AreEqual(before, (List<Vector3>)Get(field, "boundary"));
+                Assert.IsTrue((bool)Invoke("Editor.LowPolyFieldDrawing", "IsDrawing", new object[] { field }));
+            }
+            finally { Invoke("Editor.LowPolyFieldDrawing", "Cancel", new object[0]); }
+        }
+
         private (Mesh Soil, Mesh Corn, List<Vector3> Roots) Create()
         {
             object[] args = { field, null, null, null, null, null };
@@ -389,6 +444,7 @@ namespace DwarfSimulator.Tests
             bool result = (bool)Invoke("Editor.LowPolyFieldBuilder", "TryBuild", args);
             Track(field, "generatedSoilGuid");
             Track(field, "generatedCornGuid");
+            Track(field, "generatedCornFarGuid");
             return result;
         }
 

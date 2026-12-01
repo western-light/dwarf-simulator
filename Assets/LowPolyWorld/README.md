@@ -67,17 +67,18 @@ La liste des arbres reste dans le Terrain Unity. Quand le rendu source est masqu
 ## Champs au contour libre
 
 1. Sélectionner le Terrain ou `LP Terrain Mesh` et ouvrir **Low Poly World Builder**.
-2. Choisir **Champ laboure** ou **Champ de mais**. Ces commandes se trouvent aussi dans `GameObject > Dwarf Simulator > Low Poly Field`.
-3. Dans la Scene, cliquer sur un point numéroté du contour puis déplacer sa poignée. **Maj + clic** sur le terrain ajoute un point au bord le plus proche. L'Inspector permet de supprimer le point sélectionné. Les contours peuvent être concaves, par exemple pour longer une route ou contourner une zone ; leurs bords ne doivent pas se croiser.
+2. Choisir **Champ laboure** ou **Champ de mais**. Le mode dessin démarre directement, sans déplacer la vue. Ces commandes se trouvent aussi dans `GameObject > Dwarf Simulator > Low Poly Field`.
+3. Cliquer successivement sur le terrain pour poser les points dans leur ordre (3 à 128 points). **Entrée**, un **double-clic** ou un clic sur le **premier point** ferme le contour et génère le champ. **Retour arrière** retire le dernier point ; **Échap** annule. **Alt + souris** garde le contrôle de la caméra. Le contour est prévisualisé et le mesh est généré une seule fois à la validation.
+4. Pour un champ existant, **Dessiner un nouveau contour par clics** permet de le redessiner ; annuler conserve son ancien contour. Les poignées et **Maj + clic** restent disponibles pour les retouches. Les contours peuvent être concaves, mais leurs bords ne doivent pas se croiser.
 4. Régler `Row Angle`, `Row Spacing` et les couleurs du sol et des sillons.
 5. Activer ou désactiver `Plant Corn`. `Plant Spacing`, `Edge Margin`, `Corn Height`, `Plant Variation` et `Seed` règlent les rangées et l'aspect du maïs.
 6. `Border Blend Width` règle la largeur du fondu avec le terrain (2 mètres par défaut). `Border Irregularity` rend la lisière moins régulière. `Thin Plants At Border` éclaircit le maïs dans cette bande. Une largeur de 0 conserve un bord net.
 
 Le champ découpe les triangles du terrain low-poly visible selon son contour : le sol et les sillons épousent ses facettes. Les plants sont placés sur cette même surface, restent verticaux et respectent la marge intérieure du contour. Le sol et les sillons disparaissent progressivement en bordure pour laisser apparaître le terrain réel, y compris ses textures. Le maïs conserve son matériau opaque. Aucune modification du TerrainData ni modèle externe de maïs n'est nécessaire. Sans terrain low-poly visible, le sol utilise les triangles de la heightmap Unity.
 
-Avec `Live Sync`, le contour, les réglages, Undo/Redo et la sculpture du terrain recalent le champ automatiquement dans l'éditeur, avec un intervalle de 0,2 seconde entre les mises à jour. Pendant la sculpture du Terrain, ce recalage attend la fin du geste pour garder le pinceau réactif. Le bouton **Regenerer le champ** actualise aussi sa surface low-poly source avant de recalculer la parcelle. Les deux meshes générés (sol et maïs) sont enregistrés pour le jeu exporté. Les collisions restent celles du terrain.
+Avec `Live Sync`, le contour, les réglages, Undo/Redo et la sculpture du terrain recalent le champ automatiquement dans l'éditeur, avec un intervalle de 0,2 seconde entre les mises à jour. Pendant la sculpture du Terrain, ce recalage attend la fin du geste pour garder le pinceau réactif. Le bouton **Regenerer le champ** valide les modifications du terrain en attente avant de recalculer la parcelle. Le sol, les deux modeles de mais et leurs positions sont enregistres pour le jeu exporte. Les collisions restent celles du terrain.
 
-Le contour accepte de 3 à 128 points. `Maximum Plants` limite le nombre de plants (5000 par défaut) : si la densité dépasse cette limite ou si le contour est invalide, le dernier résultat valide est conservé et l'Inspector indique comment corriger le champ. Augmenter les espacements réduit le coût d'affichage. Chaque champ dupliqué reçoit ses propres assets à la génération suivante.
+Le contour accepte de 3 à 128 points. `Maximum Plants` limite le nombre de plants (150000 par defaut) : la densite est adaptee automatiquement a ce budget. Un contour invalide conserve le dernier resultat valide et affiche une indication dans l'Inspector. Augmenter les espacements réduit le coût d'affichage. Chaque champ dupliqué reçoit ses propres assets à la génération suivante.
 
 ## Optimisations appliquees
 
@@ -91,3 +92,7 @@ Le contour accepte de 3 à 128 points. `Maximum Plants` limite le nombre de plan
 - La reception des ombres URP est desactivee par defaut sur le materiau low-poly afin d'eviter les anneaux noirs des cascades d'ombres.
 
 Les meshes et le materiau generes sont conserves dans `Assets/LowPolyWorld/Generated`.
+
+Les sillons des champs sont filtres dans le shader pour rester stables a distance. Les nouvelles plantations utilisent des rangs espaces de 0,7 m et des pieds espaces de 0,3 m, pour un couvert dense. Maximum Plants (150000 par defaut) limite la generation ; la densite ne diminue que si la surface reelle de la parcelle depasse ce budget.
+
+Le mais utilise des instances GPU regroupees en zones de 12 m preparees une seule fois. La camera teste ces zones au lieu de chaque pied. Les plants proches conservent leurs feuilles detaillees (Corn Detail Distance, 32 m par defaut). Au-dela, un modele de canopee de 54 sommets, ferme jusqu'a une base enfoncee dans le sol, garde le volume du couvert et reste enracine sur les pentes ; a plus de 90 m, une instance elargie represente quatre pieds voisins. Les matrices sont reutilisees sans allocation par image. Corn View Distance (400 m par defaut) limite les zones visibles. Les zones hors camera sont ignorees ; le sol assure la couverture a tres longue distance.

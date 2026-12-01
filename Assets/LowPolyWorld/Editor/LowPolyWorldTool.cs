@@ -215,7 +215,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 
 
 
-        internal static LowPolyField CreateField(bool corn)
+        internal static LowPolyField CreateField(bool corn, bool draw = true)
         {
             Terrain terrain = FindSelectedTerrain();
             Vector3 origin = Selection.activeTransform != null ? Selection.activeTransform.position :
@@ -236,6 +236,12 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             LowPolyField field = Undo.AddComponent<LowPolyField>(root);
             field.terrainSource = terrain;
             field.plantCorn = corn;
+            if (draw)
+            {
+                field.boundary.Clear();
+                LowPolyFieldDrawing.Begin(field, true);
+                return field;
+            }
             if (terrain != null && terrain.terrainData != null)
             {
                 float scale = Mathf.Min(1f, Mathf.Min(terrain.terrainData.size.x, terrain.terrainData.size.z) / 40f);
