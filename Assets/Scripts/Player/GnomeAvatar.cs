@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DwarfSimulator.Player.Interactor;
 using UnityEngine;
 
 namespace DwarfSimulator.Player
@@ -124,6 +125,8 @@ namespace DwarfSimulator.Player
         private float _slidePhase;
         private float _phase;
         private float _moveBlend, _runBlend, _airBlend, _seatBlend, _slideBlend;
+        private float _dragBlend, _dragMove, _forwardSpeed, _sideSpeed;
+        private Draggable _dragged;
         private float _landing;
         private bool _wasGrounded = true;
         private bool _grounded = true;
@@ -142,6 +145,7 @@ namespace DwarfSimulator.Player
         private float _airborneTime;
         private float _takeoff;
         private const float InteractDuration = 0.7f;
+        private const float GripStretchLimit = 3f;
         private const float SplatGroundGap = 0.35f;
         private const float SplatThickness = 0.1f;
         private const float SplatWidth = 1.4f;
@@ -405,12 +409,14 @@ namespace DwarfSimulator.Player
             Pose pose = Pose.Lerp(LocomotionPose(), SlidingPose(), _slideBlend);
             pose = Pose.Lerp(pose, AirPose(), _airBlend);
             pose = Pose.Lerp(pose, SeatedPose(), _seatBlend);
+            ApplyDrag(ref pose);
             ApplyInteract(ref pose, dt);
             ApplyLanding(ref pose);
             pose = Pose.Lerp(pose, SplatPose(), Mathf.SmoothStep(0f, 1f, _sprawl));
             BeginSplat();
             Apply(pose);
             ApplyLimbIk(dt);
+            ApplyDragGrip();
             PlaceSplat();
         }
 
@@ -560,6 +566,8 @@ namespace DwarfSimulator.Player
             _verticalSpeed = Mathf.Lerp(_verticalSpeed, _rawVelocity.y, 1f - Mathf.Exp(-12f * dt));
             Vector3 localVelocity = transform.InverseTransformDirection(
                 new Vector3(_rawVelocity.x, 0f, _rawVelocity.z));
+            _forwardSpeed = localVelocity.z;
+            _sideSpeed = localVelocity.x;
             float lateralSlide = Mathf.Clamp(localVelocity.x / Mathf.Max(runSpeed, 0.1f), -1f, 1f);
             _slideLateral = Mathf.Lerp(_slideLateral, lateralSlide, 1f - Mathf.Exp(-5f * dt));
 
@@ -637,8 +645,16 @@ namespace DwarfSimulator.Player
             _landing = Mathf.MoveTowards(_landing, 0f, dt * 2.5f);
             _takeoff = Mathf.MoveTowards(_takeoff, 0f, dt * 3f);
 
+            Draggable dragged = !seated && _player != null ? _player.Dragged : null;
+            if (dragged != null)
+                _dragged = dragged;
+            _dragBlend = Mathf.Lerp(_dragBlend, dragged != null ? 1f : 0f, 1f - Mathf.Exp(-10f * dt));
+            _dragMove = Mathf.Lerp(_dragMove,
+                dragged != null ? Mathf.Clamp(_forwardSpeed / Mathf.Max(walkSpeed, 0.1f), -1f, 1f) : 0f, k);
+
+            float cycleDirection = _dragBlend > 0.5f && _forwardSpeed < -0.1f ? -1f : 1f;
             float cycleRate = _speed / Mathf.Max(0.1f, strideLength * 2f);
-            _phase = Mathf.Repeat(_phase + cycleRate * dt * Mathf.PI * 2f, Mathf.PI * 2f);
+            _phase = Mathf.Repeat(_phase + cycleDirection * cycleRate * dt * Mathf.PI * 2f, Mathf.PI * 2f);
 
             if (_interactTime >= 0f)
             {
@@ -973,6 +989,63 @@ namespace DwarfSimulator.Player
             pose.RElbow = Mathf.Lerp(pose.RElbow, 25f, bump);
             pose.Lean += 8f * bump;
             pose.HeadPitch += 4f * bump;
+        }
+
+        private void ApplyDrag(ref Pose pose)
+        {
+            float b = _dragBlend * (1f - _seatBlend) * (1f - _airBlend);
+            if (b < 0.001f)
+                return;
+
+            float push = Mathf.Max(0f, _dragMove);
+            float pull = Mathf.Max(0f, -_dragMove);
+            float side = Mathf.Clamp(_sideSpeed / Mathf.Max(walkSpeed, 0.1f), -1f, 1f);
+
+            float arm = 76f + 10f * push - 6f * pull;
+            float elbow = 18f + 22f * pull - 8f * push;
+            pose.LArm = Mathf.Lerp(pose.LArm, arm, b);
+            pose.RArm = Mathf.Lerp(pose.RArm, arm, b);
+            pose.LElbow = Mathf.Lerp(pose.LElbow, elbow, b);
+            pose.RElbow = Mathf.Lerp(pose.RElbow, elbow, b);
+            pose.ArmSpread = Mathf.Lerp(pose.ArmSpread, 7f, b);
+            pose.ShoulderRoll = Mathf.Lerp(pose.ShoulderRoll, 4f, b);
+            pose.Lean = Mathf.Lerp(pose.Lean, 6f + 16f * push - 20f * pull, b);
+            pose.HeadPitch = Mathf.Lerp(pose.HeadPitch, 5f + 4f * pull, b);
+            pose.Twist = Mathf.Lerp(pose.Twist, -6f * side, b);
+            pose.ChestRoll += 4f * side * b;
+            pose.LegSpread = Mathf.Lerp(pose.LegSpread, 5f, b);
+            pose.LKnee += 14f * b;
+            pose.RKnee += 14f * b;
+            pose.HipsY -= 0.04f * b;
+        }
+
+        private void ApplyDragGrip()
+        {
+            float weight = _dragBlend * (1f - _seatBlend) * (1f - _airBlend) * 0.9f;
+            if (weight < 0.01f || _dragged == null || _model == null)
+                return;
+
+            Quaternion frame = _model.rotation * Quaternion.Inverse(_modelRestRotation);
+            Vector3 right = frame * Vector3.right;
+            Vector3 up = frame * Vector3.up;
+            Vector3 fwd = frame * Vector3.forward;
+            GripArm(_lArm, _lForeArm, _lHand, -up * 0.8f - right * 0.7f - fwd * 0.3f, fwd, up, weight);
+            GripArm(_rArm, _rForeArm, _rHand, -up * 0.8f + right * 0.7f - fwd * 0.3f, fwd, up, weight);
+        }
+
+        private void GripArm(Bone root, Bone mid, Transform hand, Vector3 pole, Vector3 fwd, Vector3 up, float weight)
+        {
+            if (root == null || mid == null || hand == null)
+                return;
+            Vector3 reach = root.T.position + fwd * 0.25f - up * 0.15f;
+            float stretch = SolveTwoBone(root.T, mid.T, hand, _dragged.GripPoint(reach), pole, weight, GripStretchLimit);
+            if (stretch > 1.0001f)
+            {
+                Vector3 rootScale = root.T.localScale;
+                Vector3 handScale = hand.localScale;
+                root.T.localScale = new Vector3(rootScale.x, rootScale.y * stretch, rootScale.z);
+                hand.localScale = new Vector3(handScale.x, handScale.y / stretch, handScale.z);
+            }
         }
 
         private void ApplyLanding(ref Pose pose)

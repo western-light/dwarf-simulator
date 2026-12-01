@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using DwarfSimulator.Player.Interactor;
 using DwarfSimulator.UI;
 
 namespace DwarfSimulator.Player
@@ -122,11 +123,18 @@ namespace DwarfSimulator.Player
             Vector3 cameraForward = Vector3.ProjectOnPlane(_playerCamera.forward, Vector3.up).normalized;
             Vector3 cameraRight = Vector3.ProjectOnPlane(_playerCamera.right, Vector3.up).normalized;
             Vector3 moveDirection = (cameraForward * moveInput.y + cameraRight * moveInput.x).normalized;
-            if (moveDirection.magnitude > 0.1f)
+            Draggable dragged = _player.Dragged;
+            if (dragged != null)
+            {
+                Vector3 toDragged = Vector3.ProjectOnPlane(dragged.ClosestSurfacePoint(transform.position) - transform.position, Vector3.up);
+                if (toDragged.sqrMagnitude > 0.01f)
+                    _lastMoveDirection = toDragged.normalized;
+            }
+            else if (moveDirection.magnitude > 0.1f)
                 _lastMoveDirection = moveDirection;
-            bool run = !LocalGameplayInput.Blocked && _runAction.IsPressed();
+            bool run = dragged == null && !LocalGameplayInput.Blocked && _runAction.IsPressed();
             IsRunning = run;
-            float speed = run ? runSpeed : moveSpeed;
+            float speed = (run ? runSpeed : moveSpeed) * (dragged != null ? dragged.HolderSpeedMultiplier : 1f);
             
             if (_anim != null) _anim.SetBool("Walk", moveDirection.magnitude > 0);
             if (_anim != null) _anim.SetBool("Run", run);
@@ -191,7 +199,7 @@ namespace DwarfSimulator.Player
                 _rb.MoveRotation(Quaternion.LookRotation(_lastMoveDirection));
 
             bool jumpBuffered = _jumpRequested && Time.time - _jumpRequestedAt <= JumpBufferDuration;
-            if (!steepSlope && jumpBuffered && grounded)
+            if (!steepSlope && jumpBuffered && grounded && dragged == null)
             {
                 _jumpRequested = false;
                 if (_anim != null) _anim.SetTrigger("Jump");

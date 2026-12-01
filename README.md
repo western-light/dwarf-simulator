@@ -209,6 +209,26 @@ fumée chez les deux joueurs ; un choc violent doit éjecter un passager chez to
 un joueur à pied répare la voiture ; le klaxon est entendu par l'autre joueur et
 disperse les moutons.
 
+### Objets déplaçables
+
+`Draggable` (`Assets/Scripts/Player/Interactor`) rend un objet poussable et
+tirable par un joueur. Sélectionnez l'objet dans la scène puis lancez
+`DwarfSimulator > Interaction > Make Selection Draggable` : le menu ajoute
+`Draggable`, qui ajoute à son tour `Interactable`, `Rigidbody` et
+`NetworkTransform`. Les `MeshCollider` de l'objet et de ses enfants passent en
+convexe à l'exécution, ce que Unity exige pour un corps dynamique.
+
+- Interagir avec l'objet l'attrape ; interagir de nouveau ou appuyer sur
+  Accroupi le relâche. Le joueur garde le regard sur l'objet, marche à moitié
+  vitesse, ne court pas et ne saute pas.
+- Le serveur possède la physique : il déplace le corps pour garder le décalage
+  pris à l'attrapage, donc l'objet est bloqué par les murs et le terrain. Les
+  clients reçoivent sa position par `NetworkTransform`.
+- L'objet est relâché si le joueur s'assoit, meurt, se déconnecte ou si l'objet
+  reste coincé à plus de `breakDistance` pendant `breakDelay` secondes.
+- Tout ce qui doit suivre l'objet (comme le `CarLaunchPad` d'une rampe) doit en
+  être un enfant.
+
 ### Éléments placés dans GameScene
 
 - `Sheep Herds` : trois troupeaux de quatre moutons à l'est du canal.

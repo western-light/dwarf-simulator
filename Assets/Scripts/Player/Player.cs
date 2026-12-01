@@ -21,6 +21,7 @@ namespace DwarfSimulator.Player
         public Interactable SeatInteractable { get; private set; }
         public string SeatDescription { get; private set; }
         public Interactor.CarriedItemHud CarriedItem { get; set; }
+        public Draggable Dragged => owner.HasValue ? Draggable.FindHeldBy(owner.Value) : null;
 
         private const float EjectWindow = 2f;
         private Vector3 _ejectVelocity;
