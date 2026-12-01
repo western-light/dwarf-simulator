@@ -69,12 +69,13 @@ namespace DwarfSimulator.Lobby
             }
 
             _overlay = _theme.CreateOverlay(transform, "Pause Menu", out var panel);
-            panel.sizeDelta = new Vector2(470f, 435f);
+            panel.sizeDelta = new Vector2(470f, 511f);
             var title = _theme.Label(panel, "Title", "Pause", 44, TextAlignmentOptions.Center);
             MenuTheme.Position(title.rectTransform, 0, 20, 375, 64);
             _resumeButton = AddAction(panel, "Resume", Resume, 101, true);
             AddAction(panel, "Settings", ShowSettings, 177);
-            AddAction(panel, "Leave game", LeaveGame, 253);
+            AddAction(panel, "Respawn", Respawn, 253);
+            AddAction(panel, "Leave game", LeaveGame, 329);
             EventSystem.current?.SetSelectedGameObject(_resumeButton.gameObject);
         }
 
@@ -97,6 +98,14 @@ namespace DwarfSimulator.Lobby
                     EventSystem.current?.SetSelectedGameObject(_resumeButton.gameObject);
                 }
             }, () => BackInput.TryConsume());
+        }
+
+        private void Respawn()
+        {
+            var hasPlayer = Player.Player.TryGetLocal(out var player);
+            Close(true);
+            if (hasPlayer)
+                player.Kill();
         }
 
         private void LeaveGame()

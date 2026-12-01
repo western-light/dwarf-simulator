@@ -41,10 +41,6 @@ namespace DwarfSimulator.Car
             if (!isSpawned) yield break;
             Vector3 position = _journeyStart;
             Quaternion rotation = _journeyRotation;
-            // Empty cars use the team's checkpoint too.
-            foreach (var player in FindObjectsByType<Player.Player>())
-                if (player.isSpawned && player.gameObject.scene == gameObject.scene && player.LastCheckpoint != 0)
-                { position = player.JourneyReturnPosition(true); rotation = player.JourneyReturnRotation(true, _journeyRotation); break; }
             RecoverVehicleRpc(position, rotation);
             _car.Rigidbody.isKinematic = false;
             _car.enabled = true;
