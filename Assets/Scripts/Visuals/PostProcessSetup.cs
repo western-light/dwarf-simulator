@@ -32,10 +32,12 @@ namespace DwarfSimulator.Visuals
             var tonemapping = _profile.Add<Tonemapping>(true);
             tonemapping.mode.Override(TonemappingMode.Neutral);
 
+#if !UNITY_WEBGL || UNITY_EDITOR
             var bloom = _profile.Add<Bloom>(true);
             bloom.threshold.Override(0.9f);
             bloom.intensity.Override(0.4f);
             bloom.scatter.Override(0.65f);
+#endif
 
             var colors = _profile.Add<ColorAdjustments>(true);
             colors.postExposure.Override(0.1f);

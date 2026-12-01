@@ -57,13 +57,16 @@ namespace DwarfSimulator.Player
                 if (!player._visitedCamps.Contains(key)) player._visitedCamps.Add(key);
                 player._lastCheckpoint.value = key;
             }
-            CheckpointActivatedRpc(camp.DisplayName);
+            CheckpointActivatedRpc(camp.DisplayName, camp.IsJourneyFinish);
         }
 
         [ObserversRpc]
-        private void CheckpointActivatedRpc(string checkpointName)
+        private void CheckpointActivatedRpc(string checkpointName, bool finish)
         {
-            FindAnyObjectByType<InteractorUI>()?.ShowMessage(checkpointName + " lit\nRespawn point saved for the crew");
+            string message = finish
+                ? "Journey complete!\nYour crew reached " + checkpointName
+                : checkpointName + " lit\nRespawn point saved for the crew";
+            FindAnyObjectByType<InteractorUI>()?.ShowMessage(message);
         }
 
         /// <summary>Entry point for future health/combat systems, hazards and falling out of the world.</summary>

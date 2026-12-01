@@ -53,7 +53,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 
             Terrain source = target.sourceTerrain;
             TerrainData data = source.terrainData;
-            if (!target.hideSourceRendering || !source.drawTreesAndFoliage || data.treeInstanceCount == 0)
+            if (target.useNativeTreeRendering || !target.hideSourceRendering || !source.drawTreesAndFoliage || data.treeInstanceCount == 0)
                 return;
 
             var surface = LowPolyTerrainSurface.GetCached(target.meshFilter);
@@ -114,7 +114,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         {
             TerrainData data = target.sourceTerrain.terrainData;
             if (!States.TryGetValue(target, out TreeState state))
-                return target.hideSourceRendering && target.sourceTerrain.drawTreesAndFoliage && data.treeInstanceCount > 0;
+                return !target.useNativeTreeRendering && target.hideSourceRendering && target.sourceTerrain.drawTreesAndFoliage && data.treeInstanceCount > 0;
             if (state.root != target.generatedTrees || state.data != data) return true;
             TreePrototype[] prototypes = data.treePrototypes;
             int index = 0;
@@ -139,7 +139,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             if (!States.TryGetValue(target, out TreeState state) || state.root != target.generatedTrees || state.data != data ||
                 (state.root != null && state.root.transform.childCount != state.records.Count))
                 BuildTrees(target, false);
-            else if (!target.hideSourceRendering || !source.drawTreesAndFoliage || data.treeInstanceCount == 0)
+            else if (target.useNativeTreeRendering || !target.hideSourceRendering || !source.drawTreesAndFoliage || data.treeInstanceCount == 0)
             {
                 if (target.generatedTrees != null) UnityEngine.Object.DestroyImmediate(target.generatedTrees);
                 target.generatedTrees = null;
@@ -227,7 +227,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             if (recordUndo) Undo.RecordObject(source, UndoLabel);
             bool useMeshCollider = !showSource && !editingSource && target.useGeneratedMeshCollider &&
                 target.meshCollider.sharedMesh != null;
-            bool showBakedTrees = !showSource && target.hideSourceRendering && target.generatedTrees != null &&
+            bool showBakedTrees = !target.useNativeTreeRendering && !showSource && target.hideSourceRendering && target.generatedTrees != null &&
                 target.generatedTrees.transform.childCount > 0;
             if (showBakedTrees || useMeshCollider)
             {

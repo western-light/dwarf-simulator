@@ -10,7 +10,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 {
     internal static class LowPolyWorldMeshBuilder
     {
-        internal const string GeneratedRoot = "Assets/LowPolyWorld/Generated";
+        internal const string GeneratedRoot = "Assets/Packages/LowPolyWorld/Generated";
         private const string ShaderName = "Dwarf Simulator/Low Poly Vertex Color";
 
         private struct RoadRow
@@ -351,7 +351,8 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 rows[i] = row;
             }
             if (road.followTerrain)
-                FitRoadProfile(road, ground, rows, spline.Closed, totalLength);
+                FitRoadProfile(road, ground, rows, spline.Closed, totalLength,
+                    ReferenceEquals(spline, road.GetComponent<SplineContainer>().Spline));
 
             for (int i = 0; i < rows.Count; i++)
             {
@@ -860,8 +861,10 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         private static Vector3 RowCenter(RoadRow row) => (row.roadLeft + row.roadRight) * 0.5f;
 
         private static void FitRoadProfile(LowPolyRoad road, LowPolyRoadGround ground,
-            List<RoadRow> rows, bool closed, float length)
+            List<RoadRow> rows, bool closed, float length, bool primarySpline)
         {
+            bool matchStart = primarySpline && !closed && road.matchStartElevation;
+            bool matchEnd = primarySpline && !closed && road.matchEndElevation;
             const int samplesAcross = 8;
             var banks = new float[rows.Count];
             var minimumHeights = new float[rows.Count];
@@ -884,6 +887,8 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             {
                 RoadRow row = rows[i];
                 float bank = SmoothRoadValue(banks, rows, i, road.profileSmoothing, closed, length);
+                if (matchStart) bank *= Mathf.SmoothStep(0f, 1f, row.distance / 8f);
+                if (matchEnd) bank *= Mathf.SmoothStep(0f, 1f, (length - row.distance) / 8f);
                 float halfWidth = Flat(row.roadRight - row.roadLeft).magnitude * 0.5f;
                 row.roadLeft.y -= bank * halfWidth;
                 row.roadRight.y += bank * halfWidth;
@@ -944,11 +949,38 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 bumps[i] = Mathf.Max(0f, workingHeights[i] - trend[i]);
             }
             for (int i = 0; i < rows.Count; i++)
+                workingHeights[i] = Mathf.Max(workingHeights[i], trend[i] + RoundBump(bumps, rows, i, smoothing, closed, length));
+
+            if (matchStart) workingHeights[0] = Mathf.Max(workingHeights[0], road.junctionStartElevation);
+            if (matchEnd) workingHeights[workingHeights.Length - 1] = Mathf.Max(workingHeights[workingHeights.Length - 1], road.junctionEndElevation);
+
+            // Propagate high points in both directions. The road clears the terrain everywhere,
+            // while approaching peaks gradually instead of ramping abruptly at a single section.
+            if (road.maximumGrade > 0f)
+            {
+                float grade = road.maximumGrade * 0.01f;
+                int count = rows.Count;
+                int steps = closed ? count * 2 : count;
+                for (int j = 1; j < steps; j++)
+                {
+                    int i = j % count;
+                    int previous = (j - 1) % count;
+                    float distance = i == 0 ? length - rows[previous].distance : rows[i].distance - rows[previous].distance;
+                    workingHeights[i] = Mathf.Max(workingHeights[i], workingHeights[previous] - grade * distance);
+                }
+                for (int j = steps - 2; j >= 0; j--)
+                {
+                    int i = j % count;
+                    int next = (j + 1) % count;
+                    float distance = next == 0 ? length - rows[i].distance : rows[next].distance - rows[i].distance;
+                    workingHeights[i] = Mathf.Max(workingHeights[i], workingHeights[next] - grade * distance);
+                }
+            }
+
+            for (int i = 0; i < rows.Count; i++)
             {
                 RoadRow row = rows[i];
-                float target = Mathf.Max(workingHeights[i],
-                    trend[i] + RoundBump(bumps, rows, i, smoothing, closed, length));
-                float lift = target - RowCenter(row).y;
+                float lift = workingHeights[i] - RowCenter(row).y;
                 row.roadLeft.y += lift;
                 row.roadRight.y += lift;
                 rows[i] = row;
@@ -1449,7 +1481,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         {
             if (!AssetDatabase.IsValidFolder(GeneratedRoot))
             {
-                AssetDatabase.CreateFolder("Assets/LowPolyWorld", "Generated");
+                AssetDatabase.CreateFolder("Assets/Packages/LowPolyWorld", "Generated");
             }
         }
 

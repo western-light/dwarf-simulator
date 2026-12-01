@@ -9,6 +9,7 @@ namespace DwarfSimulator.Player
         [SerializeField] private string checkpointName = "Campfire";
         [SerializeField, Min(1)] private float activationRadius = 6f;
         [SerializeField] private bool alwaysLit;
+        [SerializeField] private bool journeyFinish;
         [SerializeField] private Transform[] respawnPoints;
         [SerializeField] private Transform vehicleRespawnPoint;
         private ParticleSystem[] _flames;
@@ -21,6 +22,7 @@ namespace DwarfSimulator.Player
         public float Radius => activationRadius;
         public bool IsLobby => alwaysLit || gameObject.scene.name == "MenuScene";
         public bool Lit => _lit;
+        public bool IsJourneyFinish => journeyFinish;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() => All.Clear();

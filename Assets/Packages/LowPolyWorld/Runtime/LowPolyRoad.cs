@@ -54,6 +54,12 @@ namespace DwarfSimulator.LowPolyWorld
         [Tooltip("Dévers maximal de la chaussée, en pourcentage.")]
         [Range(0f, 25f)] public float maximumCrossfall = 7f;
 
+        [Tooltip("Pente longitudinale maximale en pourcentage. 0 conserve le profil naturel.")]
+        [Range(0f, 60f)] public float maximumGrade;
+
+        [HideInInspector] public bool matchStartElevation, matchEndElevation;
+        [HideInInspector] public float junctionStartElevation, junctionEndElevation;
+
         [Header("Accotements et matiere")]
         [Min(0f)] public float shoulderWidth = 0.8f;
         [Min(0f)] public float shoulderDrop = 0.22f;

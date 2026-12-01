@@ -36,6 +36,9 @@ namespace DwarfSimulator.LowPolyWorld
         [Tooltip("Reprend les couches peintes sur le Terrain sous forme de couleurs unies par facette.")]
         public bool useSourcePainting = true;
 
+        [Tooltip("Utilise le rendu groupé et les LOD du Terrain Unity pour les grandes forêts.")]
+        public bool useNativeTreeRendering;
+
         [Header("Geometrie")]
         [Range(9, 257)] public int resolution = 65;
         [Tooltip("Ajoute localement des facettes pour conserver les bosses et creux entre les sommets de la grille de base.")]
