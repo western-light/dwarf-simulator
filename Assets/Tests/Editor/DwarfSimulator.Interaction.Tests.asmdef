@@ -8,7 +8,9 @@
         "DwarfSimulator.UI",
         "PurrNet.Microphone",
         "UnityEngine.UI",
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "Unity.Splines",
+        "Unity.Mathematics"
     ],
     "includePlatforms": [
         "Editor"

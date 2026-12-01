@@ -31,10 +31,20 @@ namespace DwarfSimulator.LowPolyWorld
         public Terrain sourceTerrain;
         [Tooltip("Affiche le terrain low-poly et recale les arbres peints sur ses facettes. Le Terrain Unity reste editable.")]
         public bool hideSourceRendering = true;
+        [Tooltip("Met a jour le mesh pendant la sculpture et la peinture du Terrain Unity, dans l'editeur.")]
+        public bool liveSync = true;
+        [Tooltip("Reprend les couches peintes sur le Terrain sous forme de couleurs unies par facette.")]
+        public bool useSourcePainting = true;
 
         [Header("Geometrie")]
         [Range(9, 257)] public int resolution = 65;
-        [Tooltip("Decalage aleatoire horizontal des sommets, en proportion d'une cellule.")]
+        [Tooltip("Ajoute localement des facettes pour conserver les bosses et creux entre les sommets de la grille de base.")]
+        public bool adaptiveDetail = true;
+        [Tooltip("Ecart de hauteur tolere en metres avant de raffiner une cellule.")]
+        [Min(0.01f)] public float heightError = 0.05f;
+        [Tooltip("Resolution maximale de la heightmap utilisee pour les details locaux.")]
+        [Range(33, 1025)] public int detailResolution = 513;
+        [Tooltip("Decalage aleatoire horizontal des sommets en grille uniforme (Adaptive Detail desactive).")]
         [Range(0f, 0.35f)] public float vertexJitter = 0.12f;
         public int seed = 1337;
         [Tooltip("Laisse desactive pour reutiliser le TerrainCollider source, beaucoup moins couteux.")]

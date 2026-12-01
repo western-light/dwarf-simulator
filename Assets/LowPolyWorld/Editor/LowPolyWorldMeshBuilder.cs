@@ -31,7 +31,8 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             public Color rightGroundTint;
         }
 
-        internal static void BuildTerrain(LowPolyTerrainMesh target, Material material = null, string meshPath = null)
+        internal static void BuildTerrain(LowPolyTerrainMesh target, Material material = null, string meshPath = null,
+            bool liveUpdate = false)
         {
             if (target == null || target.sourceTerrain == null || target.sourceTerrain.terrainData == null)
             {
@@ -40,10 +41,21 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             }
 
             target.CacheComponents();
-            Undo.RegisterCompleteObjectUndo(target, "Regenerer le terrain low-poly");
-            Undo.RecordObjects(new UnityEngine.Object[] { target.meshFilter, target.meshCollider, target.meshRenderer },
-                "Regenerer le terrain low-poly");
+            LowPolyTerrainPreview.Release(target);
+            if (!liveUpdate)
+            {
+                Undo.RegisterCompleteObjectUndo(target, "Regenerer le terrain low-poly");
+                Undo.RecordObjects(new UnityEngine.Object[] { target.meshFilter, target.meshCollider, target.meshRenderer },
+                    "Regenerer le terrain low-poly");
+            }
             TerrainData data = target.sourceTerrain.terrainData;
+            if (!liveUpdate)
+            {
+                data.SyncHeightmap();
+                if (target.useSourcePainting && data.alphamapLayers > 0)
+                    data.SyncTexture(TerrainData.AlphamapTextureName);
+            }
+            var sourcePaint = target.useSourcePainting ? new LowPolyTerrainPaint(data) : null;
             int resolution = Mathf.Clamp(target.resolution, 9, 257);
             int triangleCount = (resolution - 1) * (resolution - 1) * 2;
             var vertices = new List<Vector3>(triangleCount * 3);
@@ -51,42 +63,124 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             var colors = new List<Color>(triangleCount * 3);
             var triangles = new List<int>(triangleCount * 3);
             var uvs = new List<Vector2>(triangleCount * 3);
-
-            for (int z = 0; z < resolution - 1; z++)
+            if (target.adaptiveDetail)
+                LowPolyTerrainMesher.Append(data, target, sourcePaint, (a, b, c, x, z) =>
+                    AddTerrainTriangle(a, b, c, data, target, sourcePaint, x, z, vertices, normals, colors, triangles, uvs));
+            else
             {
-                for (int x = 0; x < resolution - 1; x++)
-                {
-                    Vector3 p00 = TerrainPoint(data, resolution, x, z, target.vertexJitter, target.seed);
-                    Vector3 p10 = TerrainPoint(data, resolution, x + 1, z, target.vertexJitter, target.seed);
-                    Vector3 p01 = TerrainPoint(data, resolution, x, z + 1, target.vertexJitter, target.seed);
-                    Vector3 p11 = TerrainPoint(data, resolution, x + 1, z + 1, target.vertexJitter, target.seed);
+                var points = new Vector3[resolution * resolution];
+                for (int z = 0; z < resolution; z++)
+                    for (int x = 0; x < resolution; x++)
+                        points[x + z * resolution] = TerrainPoint(data, resolution, x, z, target.vertexJitter, target.seed);
 
-                    if (((x + z) & 1) == 0)
+                for (int z = 0; z < resolution - 1; z++)
+                {
+                    for (int x = 0; x < resolution - 1; x++)
                     {
-                        AddTerrainTriangle(p00, p01, p10, data, target, x, z, vertices, normals, colors, triangles, uvs);
-                        AddTerrainTriangle(p10, p01, p11, data, target, x + 17, z + 31, vertices, normals, colors, triangles, uvs);
-                    }
-                    else
-                    {
-                        AddTerrainTriangle(p00, p01, p11, data, target, x, z, vertices, normals, colors, triangles, uvs);
-                        AddTerrainTriangle(p00, p11, p10, data, target, x + 17, z + 31, vertices, normals, colors, triangles, uvs);
+                        int index = x + z * resolution;
+                        Vector3 p00 = points[index];
+                        Vector3 p10 = points[index + 1];
+                        Vector3 p01 = points[index + resolution];
+                        Vector3 p11 = points[index + resolution + 1];
+
+                        if (((x + z) & 1) == 0)
+                        {
+                            AddTerrainTriangle(p00, p01, p10, data, target, sourcePaint, x, z, vertices, normals, colors, triangles, uvs);
+                            AddTerrainTriangle(p10, p01, p11, data, target, sourcePaint, x + 17, z + 31, vertices, normals, colors, triangles, uvs);
+                        }
+                        else
+                        {
+                            AddTerrainTriangle(p00, p01, p11, data, target, sourcePaint, x, z, vertices, normals, colors, triangles, uvs);
+                            AddTerrainTriangle(p00, p11, p10, data, target, sourcePaint, x + 17, z + 31, vertices, normals, colors, triangles, uvs);
+                        }
                     }
                 }
             }
 
+            // Terrain coordinates are measured from its world origin. The output object may
+            // have been moved, scaled, rotated, or reparented since the first conversion.
+            Matrix4x4 toLocal = target.transform.worldToLocalMatrix *
+                Matrix4x4.Translate(target.sourceTerrain.transform.position);
+            Matrix4x4 toLocalNormal = toLocal.inverse.transpose;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                vertices[i] = toLocal.MultiplyPoint3x4(vertices[i]);
+                normals[i] = toLocalNormal.MultiplyVector(normals[i]).normalized;
+            }
             ApplyPaintStrokes(target, vertices, colors, triangles);
 
-            Mesh mesh = CreateMesh("LP_Terrain_" + target.sourceTerrain.name, vertices, normals, colors, triangles, uvs);
+            Mesh mesh = CreateMesh("LP_Terrain_" + target.sourceTerrain.name, vertices, normals, colors, triangles, uvs,
+                optimize: !liveUpdate);
+            // Duplicating a generated object must not let it overwrite the original's asset.
+            foreach (LowPolyTerrainMesh other in Resources.FindObjectsOfTypeAll<LowPolyTerrainMesh>())
+                if (other != target && !string.IsNullOrEmpty(target.generatedMeshGuid) &&
+                    other.generatedMeshGuid == target.generatedMeshGuid)
+                {
+                    target.generatedMeshGuid = null;
+                    break;
+                }
             Mesh savedMesh = SaveMesh(mesh, target.gameObject.name + "_Terrain", ref target.generatedMeshGuid,
-                recordUndo: true, assetPath: meshPath);
-            AssignMesh(target.meshFilter, target.meshCollider, savedMesh, target.useGeneratedMeshCollider);
+                recordUndo: !liveUpdate, assetPath: meshPath);
+            AssignMesh(target.meshFilter, target.meshCollider, savedMesh,
+                liveUpdate ? target.meshCollider.enabled : target.useGeneratedMeshCollider);
             target.meshRenderer.sharedMaterial = material != null ? material : CompatibleMaterial(target.meshRenderer);
             target.meshRenderer.receiveShadows = false;
-            LowPolyTerrainTrees.Rebuild(target);
-            LowPolyTerrainTrees.SetPreview(target, false);
+            if (!liveUpdate)
+            {
+                LowPolyTerrainTrees.Rebuild(target);
+                LowPolyTerrainTrees.SetPreview(target, false);
+            }
+            EditorUtility.SetDirty(target);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(target);
+            if (liveUpdate && target.gameObject.scene.IsValid())
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(target.gameObject.scene);
+            LowPolyTerrainPreview.Prime(target, sourcePaint);
+            LowPolyTerrainLiveSync.AcceptSnapshot(target);
+            PublishTerrainChanged(target);
+            LowPolyTerrainLiveSync.Report(target, $"Terrain a jour : {savedMesh.vertexCount / 3:N0} facettes.", false);
+            SceneView.RepaintAll();
         }
 
-        internal static bool TryBuildRoad(LowPolyRoad road, out string message)
+        internal static Mesh CreateTerrainRegion(LowPolyTerrainMesh target, LowPolyTerrainPaint paint, RectInt region)
+        {
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var colors = new List<Color>();
+            var indices = new List<int>();
+            var uv = new List<Vector2>();
+            TerrainData data = target.sourceTerrain.terrainData;
+            LowPolyTerrainMesher.Append(data, target, paint, (a, b, c, x, z) =>
+                AddTerrainTriangle(a, b, c, data, target, paint, x, z, vertices, normals, colors, indices, uv), region);
+            Matrix4x4 toLocal = target.transform.worldToLocalMatrix * Matrix4x4.Translate(target.sourceTerrain.transform.position);
+            Matrix4x4 toNormal = toLocal.inverse.transpose;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                vertices[i] = toLocal.MultiplyPoint3x4(vertices[i]);
+                normals[i] = toNormal.MultiplyVector(normals[i]).normalized;
+            }
+            ApplyPaintStrokes(target, vertices, colors, indices);
+            return CreateMesh("LP terrain preview", vertices, normals, colors, indices, uv, false);
+        }
+
+        internal static void CommitTerrainPreview(LowPolyTerrainMesh target, Mesh mesh, Bounds area)
+        {
+            Mesh saved = SaveMesh(mesh, target.name + "_Terrain", ref target.generatedMeshGuid);
+            AssignMesh(target.meshFilter, target.meshCollider, saved, target.meshCollider.enabled);
+            EditorUtility.SetDirty(target);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(target.gameObject.scene);
+            PublishTerrainChanged(target, area);
+            LowPolyTerrainLiveSync.QueueTreeRefit(target);
+            LowPolyTerrainLiveSync.Report(target, $"Terrain a jour : {saved.vertexCount / 3:N0} facettes.", false);
+            LowPolyTerrainLiveSync.AcceptSnapshot(target);
+        }
+
+        private static void PublishTerrainChanged(LowPolyTerrainMesh target, Bounds? area = null)
+        {
+            LowPolyFieldLiveSync.QueueForTerrain(target.sourceTerrain, area: area);
+            LowPolyRoadLiveSync.QueueForTerrain(target.sourceTerrain, area);
+        }
+
+        internal static bool TryBuildRoad(LowPolyRoad road, out string message, bool liveUpdate = false)
         {
             if (road == null || EditorUtility.IsPersistent(road) || !road.gameObject.scene.isLoaded)
             {
@@ -94,7 +188,10 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 return false;
             }
 
-            if (!TryCreateRoadMesh(road, ResolveRoadSplines(road), out Mesh mesh, out message))
+            IReadOnlyList<Spline> splines = ResolveRoadSplines(road);
+            if (road.followTerrain && road.snapSplineToTerrain)
+                LowPolyRoadLiveSync.SnapKnots(road, splines, !liveUpdate);
+            if (!TryCreateRoadMesh(road, splines, out Mesh mesh, out message))
                 return false;
 
             road.CacheComponents();
@@ -105,8 +202,9 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 message = "Le matériau Low Poly World est indisponible. Vérifie la compilation du shader URP.";
                 return false;
             }
-            Undo.RecordObjects(new UnityEngine.Object[] { road, road.meshFilter, road.meshCollider, road.meshRenderer },
-                "Régénérer la route");
+            if (!liveUpdate)
+                Undo.RecordObjects(new UnityEngine.Object[] { road, road.meshFilter, road.meshCollider, road.meshRenderer },
+                    "Régénérer la route");
             if (!string.IsNullOrEmpty(road.generatedMeshGuid))
             {
                 foreach (LowPolyRoad other in Resources.FindObjectsOfTypeAll<LowPolyRoad>())
@@ -117,7 +215,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                     break;
                 }
             }
-            Mesh savedMesh = SaveMesh(mesh, road.gameObject.name + "_Road", ref road.generatedMeshGuid, true);
+            Mesh savedMesh = SaveMesh(mesh, road.gameObject.name + "_Road", ref road.generatedMeshGuid, !liveUpdate);
             AssignMesh(road.meshFilter, road.meshCollider, savedMesh, true);
             road.meshRenderer.sharedMaterial = material;
             road.meshRenderer.receiveShadows = false;
@@ -126,7 +224,9 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             PrefabUtility.RecordPrefabInstancePropertyModifications(road.meshFilter);
             PrefabUtility.RecordPrefabInstancePropertyModifications(road.meshCollider);
             PrefabUtility.RecordPrefabInstancePropertyModifications(road.meshRenderer);
-            AssetDatabase.SaveAssetIfDirty(savedMesh);
+            if (!liveUpdate) AssetDatabase.SaveAssetIfDirty(savedMesh);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(road.gameObject.scene);
+            LowPolyRoadLiveSync.AcceptSnapshot(road);
             return true;
         }
 
@@ -417,7 +517,8 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         }
 
         private static void AddTerrainTriangle(
-            Vector3 a, Vector3 b, Vector3 c, TerrainData data, LowPolyTerrainMesh settings, int x, int z,
+            Vector3 a, Vector3 b, Vector3 c, TerrainData data, LowPolyTerrainMesh settings,
+            LowPolyTerrainPaint sourcePaint, int x, int z,
             List<Vector3> vertices, List<Vector3> normals, List<Color> colors, List<int> triangles, List<Vector2> uvs)
         {
             Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
@@ -426,7 +527,11 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             Color baseColor;
             float tone = Mathf.Clamp01(normalizedHeight * 0.65f + 0.25f);
 
-            if (normalizedHeight <= settings.sandHeight)
+            if (sourcePaint != null && sourcePaint.TrySample((a + b + c) / 3f, out Color painted))
+            {
+                baseColor = painted;
+            }
+            else if (normalizedHeight <= settings.sandHeight)
             {
                 baseColor = settings.shoreSand;
             }
@@ -1269,7 +1374,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 
         private static Mesh CreateMesh(
             string name, List<Vector3> vertices, List<Vector3> normals, List<Color> colors,
-            List<int> triangles, List<Vector2> uvs)
+            List<int> triangles, List<Vector2> uvs, bool optimize = true)
         {
             var mesh = new Mesh { name = name };
             if (vertices.Count > 65535)
@@ -1282,11 +1387,12 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             mesh.SetTriangles(triangles, 0, true);
             mesh.SetUVs(0, uvs);
             mesh.RecalculateBounds();
-            MeshUtility.Optimize(mesh);
+            if (optimize)
+                MeshUtility.Optimize(mesh);
             return mesh;
         }
 
-        private static Mesh SaveMesh(Mesh generated, string baseName, ref string guid, bool recordUndo = false,
+        internal static Mesh SaveMesh(Mesh generated, string baseName, ref string guid, bool recordUndo = false,
             string assetPath = null)
         {
             EnsureGeneratedFolder();
@@ -1299,7 +1405,20 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             {
                 if (recordUndo)
                     Undo.RegisterCompleteObjectUndo(existing, "Regenerer le mesh low-poly");
-                EditorUtility.CopySerialized(generated, existing);
+                // Use the Mesh API so native render/collider buffers are invalidated as well
+                // as serialized CPU data when the same asset is rebuilt in place.
+                existing.Clear(false);
+                existing.name = generated.name;
+                existing.indexFormat = generated.indexFormat;
+                existing.vertices = generated.vertices;
+                existing.normals = generated.normals;
+                existing.colors = generated.colors;
+                existing.uv = generated.uv;
+                existing.subMeshCount = generated.subMeshCount;
+                for (int submesh = 0; submesh < generated.subMeshCount; submesh++)
+                    existing.SetTriangles(generated.GetTriangles(submesh), submesh, false);
+                existing.bounds = generated.bounds;
+                existing.UploadMeshData(false);
                 UnityEngine.Object.DestroyImmediate(generated);
                 EditorUtility.SetDirty(existing);
                 return existing;
@@ -1314,6 +1433,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 
         private static void AssignMesh(MeshFilter filter, MeshCollider collider, Mesh mesh, bool enableCollider)
         {
+            filter.sharedMesh = null;
             filter.sharedMesh = mesh;
             collider.sharedMesh = null;
             collider.enabled = enableCollider;

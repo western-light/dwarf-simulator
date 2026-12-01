@@ -32,6 +32,10 @@ namespace DwarfSimulator.LowPolyWorld
         public LowPolyRoadStyle style = LowPolyRoadStyle.Dirt;
         [Tooltip("Facultatif. Si vide, le générateur cherche un Terrain sous la spline dans la scène.")]
         public Terrain terrainSource;
+        [Tooltip("Recale automatiquement la route apres la sculpture du terrain et les modifications de sa spline.")]
+        public bool liveSync = true;
+        [Tooltip("Place les noeuds de la spline sur le sol quand Follow Terrain est actif. Desactiver pour conserver leurs hauteurs manuelles.")]
+        public bool snapSplineToTerrain = true;
         [SerializeField, HideInInspector] private List<Transform> controlPoints = new List<Transform>();
         [SerializeField, HideInInspector] private List<LowPolyRoadKnot> knots = new List<LowPolyRoadKnot>();
         [Tooltip("Minimum de subdivisions entre deux points. La distance ajoute automatiquement les subdivisions necessaires.")]

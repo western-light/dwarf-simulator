@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEditor;
 using UnityEngine;
 
 namespace DwarfSimulator.LowPolyWorld.Editor
@@ -6,6 +7,27 @@ namespace DwarfSimulator.LowPolyWorld.Editor
     // Index the rendered triangles once per bake, even when the MeshCollider is disabled.
     internal sealed class LowPolyTerrainSurface
     {
+        private struct Cached
+        {
+            internal Mesh mesh;
+            internal Matrix4x4 transform;
+            internal int revision;
+            internal LowPolyTerrainSurface surface;
+        }
+        private static readonly Dictionary<MeshFilter, Cached> Cache = new Dictionary<MeshFilter, Cached>();
+
+        internal static LowPolyTerrainSurface GetCached(MeshFilter filter)
+        {
+            Mesh mesh = filter.sharedMesh;
+            Matrix4x4 transform = filter.transform.localToWorldMatrix;
+            int revision = EditorUtility.GetDirtyCount(mesh);
+            if (Cache.TryGetValue(filter, out Cached previous) && previous.mesh == mesh &&
+                previous.transform == transform && previous.revision == revision) return previous.surface;
+            foreach (MeshFilter old in new List<MeshFilter>(Cache.Keys)) if (old == null) Cache.Remove(old);
+            var surface = new LowPolyTerrainSurface(filter);
+            Cache[filter] = new Cached { mesh = mesh, transform = transform, revision = revision, surface = surface };
+            return surface;
+        }
         private const int GridSize = 48;
         private readonly List<int>[] cells;
         private readonly Vector3[] vertices;
@@ -143,6 +165,43 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         }
 
         private static float CrossXZ(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
+
+        internal void CollectTriangles(Bounds area, List<Vector3> output)
+        {
+            if (cells == null || area.min.x > bounds.max.x || area.max.x < bounds.min.x ||
+                area.min.z > bounds.max.z || area.max.z < bounds.min.z)
+                return;
+            int x0 = Cell(area.min.x, bounds.min.x, bounds.size.x);
+            int x1 = Cell(area.max.x, bounds.min.x, bounds.size.x);
+            int z0 = Cell(area.min.z, bounds.min.z, bounds.size.z);
+            int z1 = Cell(area.max.z, bounds.min.z, bounds.size.z);
+            int stamp = ++visit;
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    List<int> candidates = cells[x + z * GridSize];
+                    if (candidates == null)
+                        continue;
+                    foreach (int index in candidates)
+                    {
+                        int triangle = index / 3;
+                        if (visited[triangle] == stamp)
+                            continue;
+                        visited[triangle] = stamp;
+                        Vector3 a = vertices[indices[index]];
+                        Vector3 b = vertices[indices[index + 1]];
+                        Vector3 c = vertices[indices[index + 2]];
+                        if (Mathf.Min(a.x, Mathf.Min(b.x, c.x)) > area.max.x ||
+                            Mathf.Max(a.x, Mathf.Max(b.x, c.x)) < area.min.x ||
+                            Mathf.Min(a.z, Mathf.Min(b.z, c.z)) > area.max.z ||
+                            Mathf.Max(a.z, Mathf.Max(b.z, c.z)) < area.min.z)
+                            continue;
+                        output.Add(a);
+                        output.Add(b);
+                        output.Add(c);
+                    }
+                }
+        }
 
         internal bool Sample(Vector3 point, out float height, out int triangle, out Vector2 uv)
         {

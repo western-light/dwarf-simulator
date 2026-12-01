@@ -18,7 +18,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             if (!target.hideSourceRendering || !source.drawTreesAndFoliage || data.treeInstanceCount == 0)
                 return;
 
-            var surface = new LowPolyTerrainSurface(target.meshFilter);
+            var surface = LowPolyTerrainSurface.GetCached(target.meshFilter);
             var root = new GameObject("LP Trees");
             Undo.RegisterCreatedObjectUndo(root, UndoLabel);
             Undo.SetTransformParent(root.transform, target.transform, UndoLabel);
@@ -67,8 +67,25 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 Debug.LogWarning($"Low Poly World : {offSurface} arbre(s) hors du mesh utilisent la hauteur du Terrain source.", target);
         }
 
-        internal static void SetPreview(LowPolyTerrainMesh target, bool showSource)
+        internal static void Refit(LowPolyTerrainMesh target)
         {
+            if (target.generatedTrees == null || target.meshFilter == null || target.meshFilter.sharedMesh == null)
+                return;
+            var surface = LowPolyTerrainSurface.GetCached(target.meshFilter);
+            foreach (Transform tree in target.generatedTrees.transform)
+            {
+                Vector3 point = tree.position;
+                if (!surface.Sample(point, out float height, out _, out _))
+                    continue;
+                point.y = height;
+                tree.position = point;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(tree);
+            }
+        }
+
+        internal static void SetPreview(LowPolyTerrainMesh target, bool showSource, bool editingSource = false)
+        {
+            LowPolyTerrainPreview.Commit(target);
             Terrain source = target.sourceTerrain;
             if (source == null)
                 return;
@@ -77,7 +94,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             Undo.RecordObjects(new Object[] { target, target.meshRenderer, target.meshCollider }, UndoLabel);
             RestoreSourceSettings(target);
             Undo.RecordObject(source, UndoLabel);
-            bool useMeshCollider = !showSource && target.useGeneratedMeshCollider &&
+            bool useMeshCollider = !showSource && !editingSource && target.useGeneratedMeshCollider &&
                 target.meshCollider.sharedMesh != null;
             bool showBakedTrees = !showSource && target.hideSourceRendering && target.generatedTrees != null &&
                 target.generatedTrees.transform.childCount > 0;

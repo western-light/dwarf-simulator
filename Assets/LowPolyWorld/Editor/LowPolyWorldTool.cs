@@ -45,14 +45,20 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         [MenuItem("GameObject/Dwarf Simulator/Low Poly Road/Neige", false, 14)]
         private static void CreateSnowRoadMenu() => CreateRoad(LowPolyRoadStyle.Snow);
 
+        [MenuItem("GameObject/Dwarf Simulator/Low Poly Field/Champ laboure", false, 20)]
+        private static void CreateBareFieldMenu() => CreateField(false);
+
+        [MenuItem("GameObject/Dwarf Simulator/Low Poly Field/Champ de mais", false, 21)]
+        private static void CreateCornFieldMenu() => CreateField(true);
+
         private void OnGUI()
         {
             scroll = EditorGUILayout.BeginScrollView(scroll);
             EditorGUILayout.Space(10f);
             GUILayout.Label("Low Poly World Builder", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "Le Terrain Unity reste ta source de sculpture et de peinture des arbres. " +
-                "La generation recale les arbres peints sur les facettes du mesh low-poly.", MessageType.Info);
+                "Sculpte et peins ton Terrain Unity : le mesh low-poly suit les modifications en direct. " +
+                "Les couches peintes deviennent des couleurs par facette.", MessageType.Info);
 
             EditorGUILayout.Space(8f);
             GUILayout.Label("1. Terrain", EditorStyles.boldLabel);
@@ -91,7 +97,19 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.Space(12f);
-            GUILayout.Label("3. Peinture manuelle", EditorStyles.boldLabel);
+            GUILayout.Label("3. Champs au contour libre", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(
+                "Dessine une parcelle qui suit le relief, puis choisis un sol laboure seul ou des rangees de mais.",
+                EditorStyles.wordWrappedLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Champ laboure", GUILayout.Height(32f)))
+                CreateField(false);
+            if (GUILayout.Button("Champ de mais", GUILayout.Height(32f)))
+                CreateField(true);
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(12f);
+            GUILayout.Label("4. Peinture manuelle", EditorStyles.boldLabel);
             EditorGUILayout.LabelField(
                 "Selectionne LP Terrain Mesh puis active Peindre dans la Scene pour tracer chemins, terre, herbe, roche ou neige sans modifier le relief.",
                 EditorStyles.wordWrappedLabel);
@@ -144,7 +162,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 target.sourceTerrain = terrain;
             }
 
-            LowPolyWorldMeshBuilder.BuildTerrain(target);
+            LowPolyTerrainLiveSync.Regenerate(target);
             Selection.activeGameObject = target.gameObject;
             SceneView.FrameLastActiveSceneView();
             return target;
@@ -170,9 +188,12 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             }
 
             var root = new GameObject("LP Road " + style);
+            if (terrain != null)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, terrain.gameObject.scene);
             Undo.RegisterCreatedObjectUndo(root, "Creer une route low poly");
             root.transform.position = origin;
             LowPolyRoad road = Undo.AddComponent<LowPolyRoad>(root);
+            if (terrain != null) Undo.SetTransformParent(root.transform, terrain.transform, "Lier la route au terrain");
             road.style = style;
             road.terrainSource = terrain;
             road.ApplyStylePreset();
@@ -194,6 +215,39 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 
 
 
+        internal static LowPolyField CreateField(bool corn)
+        {
+            Terrain terrain = FindSelectedTerrain();
+            Vector3 origin = Selection.activeTransform != null ? Selection.activeTransform.position :
+                SceneView.lastActiveSceneView != null ? SceneView.lastActiveSceneView.pivot : Vector3.zero;
+            if (terrain != null && terrain.terrainData != null)
+            {
+                Vector3 size = terrain.terrainData.size;
+                origin = terrain.transform.position + new Vector3(size.x * 0.5f, 0, size.z * 0.5f);
+                origin.y = terrain.SampleHeight(origin) + terrain.transform.position.y;
+            }
+            var root = new GameObject(corn ? "LP Champ de mais" : "LP Champ laboure");
+            if (terrain != null)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, terrain.gameObject.scene);
+            root.transform.position = origin;
+            Undo.RegisterCreatedObjectUndo(root, "Creer un champ low-poly");
+            if (terrain != null)
+                Undo.SetTransformParent(root.transform, terrain.transform, "Creer un champ low-poly");
+            LowPolyField field = Undo.AddComponent<LowPolyField>(root);
+            field.terrainSource = terrain;
+            field.plantCorn = corn;
+            if (terrain != null && terrain.terrainData != null)
+            {
+                float scale = Mathf.Min(1f, Mathf.Min(terrain.terrainData.size.x, terrain.terrainData.size.z) / 40f);
+                for (int i = 0; i < field.boundary.Count; i++)
+                    field.boundary[i] *= scale;
+            }
+            LowPolyFieldLiveSync.Build(field);
+            Selection.activeGameObject = root;
+            SceneView.FrameLastActiveSceneView();
+            return field;
+        }
+
         private static Terrain FindSelectedTerrain()
         {
             if (Selection.activeGameObject == null)
@@ -214,7 +268,10 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             }
 
             LowPolyRoad road = Selection.activeGameObject.GetComponentInParent<LowPolyRoad>();
-            return road != null ? road.terrainSource : null;
+            if (road != null)
+                return road.terrainSource;
+            LowPolyField field = Selection.activeGameObject.GetComponentInParent<LowPolyField>();
+            return field != null ? field.terrainSource : null;
         }
     }
 
@@ -241,16 +298,32 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 
         public override void OnInspectorGUI()
         {
-            DrawDefaultInspector();
+            bool changed = DrawDefaultInspector();
             var terrainMesh = (LowPolyTerrainMesh)target;
+            if (changed)
+                LowPolyTerrainLiveSync.Queue(terrainMesh);
 
             if (terrainMesh.sourceTerrain != null && terrainMesh.sourceTerrain.terrainData != null)
             {
                 EditorGUILayout.Space(8f);
                 GUILayout.Label("Taille physique de la carte", EditorStyles.boldLabel);
                 EditorGUILayout.HelpBox(
-                    "La conversion garde exactement la taille du Terrain source. Resolution regle la taille des facettes, pas celle de la carte.",
+                    "La conversion garde la taille et la position du Terrain source. Resolution regle la finesse du relief. " +
+                    "Une petite bosse peut disparaitre si les facettes sont trop grandes.",
                     MessageType.Info);
+                TerrainData sourceData = terrainMesh.sourceTerrain.terrainData;
+                float cells = Mathf.Max(1, terrainMesh.resolution - 1);
+                EditorGUILayout.LabelField("Cellule de base (avant details locaux)",
+                    $"{sourceData.size.x / cells:0.##} x {sourceData.size.z / cells:0.##} m");
+                if (GUILayout.Button("Mieux suivre le relief du Terrain source"))
+                {
+                    Undo.RecordObject(terrainMesh, "Affiner le terrain low-poly");
+                    terrainMesh.adaptiveDetail = true;
+                    terrainMesh.detailResolution = Mathf.Min(sourceData.heightmapResolution, 1025);
+                    terrainMesh.heightError = 0.05f;
+                    terrainMesh.vertexJitter = 0f;
+                    LowPolyTerrainLiveSync.Regenerate(terrainMesh);
+                }
                 requestedTerrainSize = EditorGUILayout.Vector3Field("Largeur / Hauteur / Longueur", requestedTerrainSize);
                 if (GUILayout.Button("Appliquer cette taille et regenerer"))
                 {
@@ -261,10 +334,11 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                         Mathf.Max(1f, requestedTerrainSize.y),
                         Mathf.Max(1f, requestedTerrainSize.z));
                     EditorUtility.SetDirty(data);
-                    LowPolyWorldMeshBuilder.BuildTerrain(terrainMesh);
+                    LowPolyTerrainLiveSync.Regenerate(terrainMesh);
                 }
             }
 
+            LowPolyTerrainLiveSync.DrawStatus(terrainMesh);
             EditorGUILayout.Space(8f);
             GUILayout.Label("Peinture manuelle", EditorStyles.boldLabel);
             paintMode = GUILayout.Toggle(paintMode, paintMode ? "Quitter le mode peinture" : "Peindre dans la Scene",
@@ -281,13 +355,26 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             {
                 Undo.RecordObject(terrainMesh, "Effacer la peinture low poly");
                 terrainMesh.paintStrokes.Clear();
-                LowPolyWorldMeshBuilder.BuildTerrain(terrainMesh);
+                LowPolyTerrainLiveSync.Regenerate(terrainMesh);
             }
 
             EditorGUILayout.Space(8f);
             if (GUILayout.Button("Regenerer le terrain low-poly", GUILayout.Height(32f)))
             {
-                LowPolyWorldMeshBuilder.BuildTerrain(terrainMesh);
+                LowPolyTerrainLiveSync.Regenerate(terrainMesh);
+            }
+            EditorGUILayout.HelpBox(
+                "Live Sync met a jour le relief et la peinture pendant les coups de pinceau Unity. " +
+                "Use Source Painting reprend les couleurs des textures peintes, avec un rendu uni par facette. " +
+                "La peinture manuelle low-poly reste prioritaire.", MessageType.Info);
+            if (GUILayout.Button("Sculpter / peindre le Terrain avec l'apercu low-poly"))
+            {
+                if (terrainMesh.sourceTerrain != null)
+                {
+                    LowPolyTerrainTrees.SetPreview(terrainMesh, false, editingSource: true);
+                    Selection.activeGameObject = terrainMesh.sourceTerrain.gameObject;
+                    SceneView.RepaintAll();
+                }
             }
             if (GUILayout.Button("Afficher et selectionner le Terrain source"))
             {
@@ -422,6 +509,7 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                     PrefabUtility.RecordPrefabInstancePropertyModifications(road);
                 }
                 buildMessage = null;
+                LowPolyRoadLiveSync.Queue(road);
             }
 
             var container = road.GetComponent<SplineContainer>();
@@ -456,6 +544,10 @@ namespace DwarfSimulator.LowPolyWorld.Editor
 
             if (!string.IsNullOrEmpty(buildMessage))
                 EditorGUILayout.HelpBox(buildMessage, buildMessageType);
+            else if (!string.IsNullOrEmpty(LowPolyRoadLiveSync.Message(road)))
+                EditorGUILayout.HelpBox(LowPolyRoadLiveSync.Message(road), MessageType.Info);
+            EditorGUILayout.HelpBox("Live Sync recale la route apres la sculpture du terrain. Snap Spline To Terrain place ses noeuds sur le sol. " +
+                "Desactive Follow Terrain pour conserver un pont ou des hauteurs libres.", MessageType.Info);
         }
     }
 }
