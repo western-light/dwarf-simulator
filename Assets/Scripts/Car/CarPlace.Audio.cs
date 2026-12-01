@@ -49,6 +49,7 @@ namespace DwarfSimulator.Car
                 _engineWasRunning = running;
             }
             _soundEmitter.SetState(_audioState.value, _throttle.value);
+            _tireTracks.SetBrake(_brake.value);
             if (engineStarted)
                 PlayCarSound(GameSound.EngineStart, transform.position);
         }

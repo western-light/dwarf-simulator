@@ -37,6 +37,8 @@ namespace DwarfSimulator.Player
                 _avatar = gameObject.AddComponent<GnomeAvatar>();
             if (!TryGetComponent<PlayerSoundEmitter>(out _))
                 gameObject.AddComponent<PlayerSoundEmitter>();
+            if (!TryGetComponent<PlayerFootprints>(out _))
+                gameObject.AddComponent<PlayerFootprints>();
         }
 
         public void NotifyInteract()

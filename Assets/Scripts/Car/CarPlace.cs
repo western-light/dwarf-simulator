@@ -145,6 +145,7 @@ namespace DwarfSimulator.Car
         private CarControllerBase _car;
         private PlayerCarControl _driver;
         private CarCockpit _cockpit;
+        private CarTireTracks _tireTracks;
         private Interactable _interactable;
         private InputAction _leaveAction;
         private (float steer, float throttle, float brake) _lastInput;
@@ -164,6 +165,8 @@ namespace DwarfSimulator.Car
             InitializeSignals();
             if (!TryGetComponent(out _soundEmitter))
                 _soundEmitter = gameObject.AddComponent<CarSoundEmitter>();
+            if (!TryGetComponent(out _tireTracks))
+                _tireTracks = gameObject.AddComponent<CarTireTracks>();
         }
 
         protected override void OnSpawned()
