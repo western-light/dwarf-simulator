@@ -9,6 +9,9 @@ namespace DwarfSimulator.Car
         [SerializeField, Range(0f, 1f)] private float spawnChance = 1f;
         [SerializeField] private CarUpgradeSlot[] onlySlots = Array.Empty<CarUpgradeSlot>();
 
+        [SerializeField] private CarUpgradeDefinition guaranteedUpgrade;
+
+        public CarUpgradeDefinition GuaranteedUpgrade => guaranteedUpgrade;
         public float Radius => radius;
         public float SpawnChance => spawnChance;
         public bool Rolled { get; set; }

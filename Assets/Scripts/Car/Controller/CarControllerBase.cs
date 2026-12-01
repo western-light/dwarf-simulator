@@ -193,6 +193,11 @@ namespace DwarfSimulator.Car.Controller
         private CarUpgradeStats _upgradeStats;
 
         private bool _basesCaptured;
+        private TireTread _tireTread;
+        private float _surfaceGrip = 1f;
+        private float EffectiveMu => _mu * _surfaceGrip;
+
+        public void SetTireTread(TireTread tread) => _tireTread = tread;
 
         public void ApplyUpgrades(CarUpgradeStats stats)
         {
@@ -260,7 +265,8 @@ namespace DwarfSimulator.Car.Controller
                 return;
             }
 
-            _groundNormal = GetGroundNormal();
+            _groundNormal = GetGroundNormal(out float grip);
+            _surfaceGrip = Mathf.MoveTowards(_surfaceGrip, grip, 5f * Time.fixedDeltaTime);
             _groundForward = Vector3.ProjectOnPlane(transform.forward, _groundNormal).normalized;
             _groundSideways = Vector3.ProjectOnPlane(transform.right, _groundNormal).normalized;
 
@@ -358,20 +364,26 @@ namespace DwarfSimulator.Car.Controller
             return false;
         }
 
-        private Vector3 GetGroundNormal()
+        private Vector3 GetGroundNormal(out float grip)
         {
             var normal = Vector3.zero;
             var count = 0;
+            float totalGrip = 0f;
             foreach (var wheel in _wheels)
             {
                 if (!wheel.Grounded)
                 {
                     continue;
                 }
-                normal += wheel.HitInfo.normal;
+                RaycastHit hit = wheel.HitInfo;
+                normal += hit.normal;
+                var kind = hit.collider && hit.collider.TryGetComponent(out DrivingSurface surface)
+                    ? surface.At(hit.point) : DrivingSurfaceKind.Asphalt;
+                totalGrip += DrivingSurface.GripMultiplier(kind, _tireTread);
                 count++;
             }
 
+            grip = count > 0 ? totalGrip / count : 1f;
             if (count == 0)
             {
                 return Vector3.zero;
@@ -391,8 +403,8 @@ namespace DwarfSimulator.Car.Controller
                 var turnR = _wheelbase / Mathf.Sin(steerAngle * Mathf.Deg2Rad);
                 targetAngVel = _forwardSpeed / turnR;
 
-                var minTurnR = (_speed * _speed) / (_mu * Physics.gravity.magnitude);
-                var maxAngVel1 = _speed / minTurnR;
+                var minTurnR = (_speed * _speed) / (EffectiveMu * Physics.gravity.magnitude);
+                var maxAngVel1 = _speed > 0.001f ? _speed / minTurnR : 0f;
 
                 var maxAngVel2 = _maxTurnSpeed * Mathf.Deg2Rad;
 
@@ -405,7 +417,7 @@ namespace DwarfSimulator.Car.Controller
             var angVelDiff = targetAngVel - currAngVel;
             var velDiff = (_wheelbase / 2f) * angVelDiff;
             var torque = ((_normalForce / 2f) * velDiff) * 2f;
-            var maxFriction = _normalForce * _mu;
+            var maxFriction = _normalForce * EffectiveMu;
             torque = Mathf.Clamp(torque, -maxFriction, maxFriction);
 
             if (_useAddTorque)
@@ -428,7 +440,7 @@ namespace DwarfSimulator.Car.Controller
         {
             var friForce = (_rigidbody.mass * -_sidewaysSpeed) / Time.fixedDeltaTime;
 
-            var fri = Mathf.InverseLerp(0f, _peakFrictionSlipAngle, Mathf.Abs(_slipAngle)) * _mu;
+            var fri = Mathf.InverseLerp(0f, _peakFrictionSlipAngle, Mathf.Abs(_slipAngle)) * EffectiveMu;
             var tilt = Mathf.Cos(_tiltAngle * Mathf.Deg2Rad);
             var maxFriForce = _normalForce * fri * tilt;
             friForce = Mathf.Clamp(friForce, -maxFriForce, maxFriForce);
@@ -443,7 +455,7 @@ namespace DwarfSimulator.Car.Controller
         {
             var driveForce = driveTorque / _wheelRadius;
 
-            var maxDriveForce = _normalForce * _mu;
+            var maxDriveForce = _normalForce * EffectiveMu;
             driveForce = Mathf.Clamp(driveForce, -maxDriveForce, maxDriveForce);
 
             var driveForceVec = _groundForward * driveForce;
@@ -457,7 +469,7 @@ namespace DwarfSimulator.Car.Controller
             var brakeForce = -Mathf.Sign(_forwardSpeed) * Mathf.Abs(brakeTorque / _wheelRadius);
 
             var maxBrakeForce1 = (_rigidbody.mass * Mathf.Abs(_forwardSpeed)) / Time.fixedDeltaTime;
-            var maxBrakeForce2 = _normalForce * _mu;
+            var maxBrakeForce2 = _normalForce * EffectiveMu;
             var maxBrakeForce = Mathf.Min(maxBrakeForce1, maxBrakeForce2);
             brakeForce = Mathf.Clamp(brakeForce, -maxBrakeForce, maxBrakeForce);
 

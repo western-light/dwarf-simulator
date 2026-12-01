@@ -67,6 +67,8 @@ namespace DwarfSimulator.Car
         {
             EnsureMeasured();
             Stats = loadout.Stats();
+            var wheels = CarUpgradeCatalog.Get(loadout.Get(CarUpgradeSlot.Wheels));
+            _car.SetTireTread(wheels != null ? wheels.Tread : TireTread.Road);
             _car.ApplyUpgrades(Stats + _damagePenalty);
 
             for (int i = 0; i < CarUpgradeSlots.Count; i++)

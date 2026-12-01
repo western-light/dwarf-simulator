@@ -44,7 +44,8 @@ namespace DwarfSimulator.Car
                 point.Rolled = true;
                 if (IsOccupied(point) || Random.value > point.SpawnChance)
                     continue;
-                int id = Draw(deck, point);
+                int id = point.GuaranteedUpgrade != null
+                    ? CarUpgradeCatalog.IdOf(point.GuaranteedUpgrade) : Draw(deck, point);
                 if (id == 0 || !TryFindPosition(point, out Vector3 position))
                     continue;
 

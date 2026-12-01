@@ -3,12 +3,15 @@ using UnityEngine;
 
 namespace DwarfSimulator.Car
 {
+    public enum TireTread { Road, OffRoad, Snow }
+
     [CreateAssetMenu(menuName = "DwarfSimulator/Car Upgrade", fileName = "CarUpgrade")]
     public class CarUpgradeDefinition : ScriptableObject
     {
         [SerializeField] private string displayName;
         [SerializeField] private CarUpgradeSlot slot;
         [SerializeField] private CarUpgradeStats stats;
+        [SerializeField] private TireTread tireTread;
         [SerializeField] private Color color = Color.white;
 
         [Header("Visual")]
@@ -21,6 +24,7 @@ namespace DwarfSimulator.Car
         public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
         public CarUpgradeSlot Slot => slot;
         public CarUpgradeStats Stats => stats;
+        public TireTread Tread => slot == CarUpgradeSlot.Wheels ? tireTread : TireTread.Road;
         public Color Color => color;
         public GameObject VisualPrefab => visualPrefab;
         public Vector3 VisualPosition => visualPosition;

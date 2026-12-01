@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarUpgradeDefinition
   displayName: Off-road wheels
   slot: 0
+  tireTread: 1
   stats:
     gripBonus: 0.45
     rollingResistanceReduction: 0
