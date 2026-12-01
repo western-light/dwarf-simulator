@@ -47,11 +47,11 @@ namespace DwarfSimulator.Car
 
             Interactable interactable = GetComponent<Interactable>();
             _installChoice = interactable.Choices != null ? interactable.Choices.Length : 0;
-            interactable.AddChoice(CreateChoice("Installer l'amelioration", InstallUpgrade));
+            interactable.AddChoice(CreateChoice("Install l'amelioration", InstallUpgrade));
             for (int i = 0; i < CarUpgradeSlots.Count; i++)
             {
                 var slot = (CarUpgradeSlot)i;
-                interactable.AddChoice(CreateChoice($"Demonter : {CarUpgradeSlots.Label(slot)}",
+                interactable.AddChoice(CreateChoice($"Remove: {CarUpgradeSlots.Label(slot)}",
                     player => UninstallUpgrade(player, slot)));
             }
         }
@@ -79,6 +79,8 @@ namespace DwarfSimulator.Car
 
         public bool IsChoiceVisible(int choiceIndex, Player.Player player)
         {
+            if (choiceIndex == _exitChoice)
+                return player != null && player.IsSeated && player.SeatInteractable == _interactable;
             if (!IsUpgradeChoice(choiceIndex))
                 return true;
             if (TryGetUninstallSlot(choiceIndex, out CarUpgradeSlot slot))
@@ -89,17 +91,17 @@ namespace DwarfSimulator.Car
         private string UpgradeUnavailableReason(int choiceIndex, Player.Player player)
         {
             if (player == null || !player.owner.HasValue)
-                return "interaction indisponible";
+                return "Unavailable";
             LootItem carried = LootItem.FindCarried(player.owner.Value);
             if (TryGetUninstallSlot(choiceIndex, out CarUpgradeSlot slot))
             {
                 if (_loadout.value.Get(slot) == 0)
-                    return "rien a demonter";
-                return carried != null ? "mains pleines" : null;
+                    return "Nothing to remove";
+                return carried != null ? "Hands full" : null;
             }
             if (carried == null)
-                return "aucun objet porte";
-            return CarUpgradeCatalog.Contains(carried.Definition) ? null : "piece non enregistree";
+                return "No item carried";
+            return CarUpgradeCatalog.Contains(carried.Definition) ? null : "Upgrade unavailable";
         }
 
         private string UpgradeChoiceName(int choiceIndex, Player.Player player, string defaultName)
@@ -107,7 +109,7 @@ namespace DwarfSimulator.Car
             if (TryGetUninstallSlot(choiceIndex, out CarUpgradeSlot slot))
             {
                 CarUpgradeDefinition installed = CarUpgradeCatalog.Get(_loadout.value.Get(slot));
-                return installed != null ? $"Demonter {installed.DisplayName}" : defaultName;
+                return installed != null ? $"Remove {installed.DisplayName}" : defaultName;
             }
 
             if (player == null || !player.owner.HasValue)
@@ -118,8 +120,8 @@ namespace DwarfSimulator.Car
                 return defaultName;
             CarUpgradeDefinition current = CarUpgradeCatalog.Get(_loadout.value.Get(definition.Slot));
             return current != null
-                ? $"Installer {definition.DisplayName} (remplace {current.DisplayName})"
-                : $"Installer {definition.DisplayName}";
+                ? $"Install {definition.DisplayName} (replaces {current.DisplayName})"
+                : $"Install {definition.DisplayName}";
         }
 
         public void InstallUpgrade(Player.Player player)
@@ -136,9 +138,15 @@ namespace DwarfSimulator.Car
 
         private bool CanTouchUpgrades(PlayerID sender, out Player.Player player)
         {
+            if (_awaitingRecovery)
+            {
+                player = null;
+                UpgradeMessage(sender, "Vehicle is recovering");
+                return false;
+            }
             if (!Player.Player.TryGetPlayer(sender, out player))
             {
-                UpgradeMessage(sender, "Joueur indisponible");
+                UpgradeMessage(sender, "Player unavailable");
                 return false;
             }
             if (_seats.value.Contains(sender))
@@ -147,7 +155,7 @@ namespace DwarfSimulator.Car
                 !TryGetInteractionDistance(player.transform.position + Vector3.up * 0.8f, out float distance) ||
                 distance > interaction.InteractDistance + upgradeReachTolerance)
             {
-                UpgradeMessage(sender, "Trop loin");
+                UpgradeMessage(sender, "Too far away");
                 return false;
             }
             return true;
@@ -162,13 +170,13 @@ namespace DwarfSimulator.Car
             CarUpgradeDefinition definition = item != null ? item.Definition : null;
             if (definition == null)
             {
-                UpgradeMessage(info.sender, "Aucun objet porte");
+                UpgradeMessage(info.sender, "No item carried");
                 return;
             }
             int id = CarUpgradeCatalog.IdOf(definition);
             if (id == 0)
             {
-                UpgradeMessage(info.sender, "Piece non enregistree dans Resources/Upgrades");
+                UpgradeMessage(info.sender, "Upgrade unavailable");
                 return;
             }
 
@@ -182,12 +190,12 @@ namespace DwarfSimulator.Car
             {
                 item.ServerSwap(previousId);
                 UpgradeMessage(info.sender,
-                    $"{definition.DisplayName} installe : {definition.Stats.Describe()}\nVous recuperez : {previous.DisplayName}");
+                    $"{definition.DisplayName} installed\nReturned: {previous.DisplayName}");
             }
             else
             {
                 item.ServerStore();
-                UpgradeMessage(info.sender, $"{definition.DisplayName} installe : {definition.Stats.Describe()}");
+                UpgradeMessage(info.sender, $"{definition.DisplayName} installed");
             }
         }
 
@@ -200,19 +208,19 @@ namespace DwarfSimulator.Car
             int id = loadout.Get(slot);
             if (id == 0)
             {
-                UpgradeMessage(info.sender, "Rien a demonter");
+                UpgradeMessage(info.sender, "Nothing to remove");
                 return;
             }
             if (LootItem.FindCarried(info.sender) != null)
             {
-                UpgradeMessage(info.sender, "Vous avez deja les mains pleines");
+                UpgradeMessage(info.sender, "Your hands are full");
                 return;
             }
             LootItem container = LootItem.FindStored();
             if (container == null)
             {
                 Debug.LogError("No stored loot item is available to hold the removed upgrade.", this);
-                UpgradeMessage(info.sender, "Piece impossible a demonter");
+                UpgradeMessage(info.sender, "Unable to remove this upgrade");
                 return;
             }
 
@@ -220,7 +228,7 @@ namespace DwarfSimulator.Car
             container.ServerGive(id, info.sender);
             PlayCarSound(GameSound.UpgradeRemove, transform.position);
             CarUpgradeDefinition removed = CarUpgradeCatalog.Get(id);
-            UpgradeMessage(info.sender, $"{(removed != null ? removed.DisplayName : "Piece")} demonte");
+            UpgradeMessage(info.sender, $"{(removed != null ? removed.DisplayName : "Upgrade")} removed");
         }
 
         [TargetRpc]

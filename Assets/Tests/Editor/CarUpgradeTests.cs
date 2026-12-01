@@ -35,7 +35,7 @@ namespace DwarfSimulator.Tests
         {
             CarUpgradeStats stats = new CarLoadout().Stats();
             Assert.AreEqual(0f, stats.gripBonus);
-            Assert.AreEqual("aucun effet", stats.Describe());
+            Assert.AreEqual("no effect", stats.Describe());
         }
 
         [Test]
@@ -63,8 +63,8 @@ namespace DwarfSimulator.Tests
         {
             var stats = new CarUpgradeStats { gripBonus = 0.25f, topSpeedBonus = -0.1f };
             string text = stats.Describe();
-            StringAssert.Contains("+25% adherence", text);
-            StringAssert.Contains("-10% vitesse max", text);
+            StringAssert.Contains("+25% grip", text);
+            StringAssert.Contains("-10% top speed", text);
         }
 
         [Test]

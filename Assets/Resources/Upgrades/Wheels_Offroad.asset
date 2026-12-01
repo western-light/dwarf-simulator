@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2aff34c811caf29959cab54ac0cce69f, type: 3}
   m_Name: Wheels_Offroad
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarUpgradeDefinition
-  displayName: Roues tout-terrain
+  displayName: Off-road wheels
   slot: 0
   stats:
     gripBonus: 0.45

@@ -1,371 +1,164 @@
 using System;
 using System.Collections.Generic;
+using DwarfSimulator.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
-using UnityEngine.EventSystems;
-using TMPro;
 
 namespace DwarfSimulator.Player.Interactor
 {
     public class InteractorUI : MonoBehaviour
     {
-        private const float PointerRange = 150f;
-        private const float PointerDeadZone = 50f;
-
+        // Retained so existing scenes can be opened without losing their serialized references.
         [SerializeField] private GameObject interactButtonPrefab;
         [SerializeField] private GameObject interactUI;
         [SerializeField] private Transform interactUITransform;
-
-        private List<GameObject> _choiceObjects;
-        private readonly List<int> _buttonChoices = new List<int>();
-        private Action _onClosed;
-        private Choice _selectedChoice;
-        private Player _interactor;
-        private Vector2 _virtualPointer;
+        private JourneyHud _hud;
         private Interactable _target;
-        private int _selectedIndex;
-        private InputAction _previous;
-        private InputAction _next;
-        private GameObject _hud;
-        private TextMeshProUGUI _hint;
-        private TextMeshProUGUI _message;
-        private readonly RectTransform[] _frame = new RectTransform[4];
-        private float _messageUntil;
-        private EventSystem _eventSystem;
-        private bool _previousNavigationEvents;
+        private Player _actor;
+        private Action _closed;
+        private readonly List<int> _visible = new();
+        private InteractionWheelView _wheel;
+        private InteractionPresentation[] _presentations = Array.Empty<InteractionPresentation>();
+        private string[] _reasons = Array.Empty<string>();
+        private Vector2 _pointer;
+        private int _selected = -1;
+        private IJourneyHudSource _source;
+        private MonoBehaviour _sourceBehaviour;
+        public bool IsOpen => _target != null;
 
         private void Awake()
         {
-            if (interactUI != null)
-                interactUI.SetActive(false);
-            else
-                Debug.LogError("InteractorUI requires an interaction panel.", this);
-            _previous = InputSystem.actions?.FindAction("Previous");
-            _next = InputSystem.actions?.FindAction("Next");
-            CreateHud();
+            if (interactUI) interactUI.SetActive(false);
+            var root = MenuTheme.Rect("Journey HUD", null);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root.gameObject, gameObject.scene);
+            _hud = root.gameObject.AddComponent<JourneyHud>();
+            _hud.Build();
+            _wheel = _hud.WheelRoot.gameObject.AddComponent<InteractionWheelView>();
+            _wheel.Build(_hud);
         }
-        
+
+        private InteractionPresentation Describe(int index)
+        {
+            var provider = _target.GetComponent<IInteractionPresentation>();
+            return provider != null ? provider.DescribeChoice(index, _actor) :
+                new InteractionPresentation(_target.ChoiceName(index, _actor), _target.DisplayName);
+        }
+
         public bool Interact(Interactable target, Player interactor, Action onClosed)
         {
-            Choice[] choices = target.Choices;
-            if (_choiceObjects != null)
-                return false;
-
-            if (choices == null || choices.Length == 0)
-            {
-                Debug.LogWarning("The interactable has no interaction choices.", interactor);
-                return false;
-            }
-
-            if (interactButtonPrefab == null || interactUI == null || interactUITransform == null ||
-                interactUITransform is not RectTransform || interactButtonPrefab.transform is not RectTransform ||
-                interactButtonPrefab.GetComponent<ChoiceButton>() == null)
-            {
-                Debug.LogError("InteractorUI requires a panel, a RectTransform container and a UI ChoiceButton prefab.", this);
-                return false;
-            }
-
+            if (IsOpen || !target || !interactor || target.Choices == null) return false;
             _target = target;
-            _interactor = interactor;
-            _choiceObjects = new List<GameObject>();
-            ChoiceButton selectedButton = BuildButtons(target.DefaultChoice(interactor));
-            if (selectedButton == null)
-            {
-                _choiceObjects = null;
-                _target = null;
-                _interactor = null;
-                return false;
-            }
-
-            _onClosed = onClosed;
-            _virtualPointer = Vector2.zero;
-            _eventSystem = EventSystem.current;
-            if (_eventSystem != null)
-            {
-                _previousNavigationEvents = _eventSystem.sendNavigationEvents;
-                _eventSystem.sendNavigationEvents = false;
-            }
-            interactUI.SetActive(true);
-            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)interactUITransform);
-            selectedButton.Select();
+            _actor = interactor;
+            _selected = target.DefaultChoice(interactor);
+            RefreshChoices();
+            if (_visible.Count == 0) { _target = null; _actor = null; return false; }
+            _closed = onClosed;
+            _pointer = Vector2.zero;
+            _hud.WheelRoot.gameObject.SetActive(true);
             return true;
         }
 
-        private ChoiceButton BuildButtons(int preferredIndex)
+        private void RefreshChoices()
         {
-            _buttonChoices.Clear();
-            ChoiceButton selectedButton = null;
-            Choice[] choices = _target.Choices;
-            for (int i = 0; i < choices.Length; i++)
+            _visible.Clear();
+            for (int i = 0; i < _target.Choices.Length; i++)
+                if (_target.IsVisible(i, _actor)) _visible.Add(i);
+            if (!_visible.Contains(_selected) && _visible.Count > 0)
             {
-                Choice choice = choices[i];
-                if (choice == null)
-                {
-                    Debug.LogWarning("An interaction choice is missing.", this);
-                    continue;
-                }
-                if (!_target.IsVisible(i, _interactor))
-                    continue;
-
-                GameObject button = Instantiate(interactButtonPrefab, interactUITransform);
-                _choiceObjects.Add(button);
-                _buttonChoices.Add(i);
-                ChoiceButton choiceButton = button.GetComponent<ChoiceButton>();
-                int index = i;
-                choiceButton.SetChoice(choice, () => { _selectedChoice = choice; _selectedIndex = index; },
-                    _target.ChoiceName(i, _interactor),
-                    _target.UnavailableReason(i, _interactor));
-                if (selectedButton == null || i == preferredIndex)
-                {
-                    selectedButton = choiceButton;
-                    _selectedChoice = choice;
-                    _selectedIndex = i;
-                }
+                _selected = _visible[0];
+                foreach (int i in _visible)
+                    if (_target.UnavailableReason(i, _actor) == null) { _selected = i; break; }
             }
-            return selectedButton;
+            RefreshSelection();
         }
 
-        private bool VisibilityChanged()
+        private void RefreshSelection()
         {
-            int visible = 0;
-            Choice[] choices = _target.Choices;
-            for (int i = 0; i < choices.Length; i++)
+            if (_presentations.Length != _visible.Count)
             {
-                if (choices[i] == null || !_target.IsVisible(i, _interactor))
-                    continue;
-                if (visible >= _buttonChoices.Count || _buttonChoices[visible] != i)
-                    return true;
-                visible++;
+                _presentations = new InteractionPresentation[_visible.Count];
+                _reasons = new string[_visible.Count];
             }
-            return visible != _buttonChoices.Count;
-        }
-
-        private void RebuildButtons()
-        {
-            foreach (GameObject button in _choiceObjects)
-                Destroy(button);
-            _choiceObjects.Clear();
-            ChoiceButton selectedButton = BuildButtons(_selectedIndex);
-            if (selectedButton == null)
+            for (int i = 0; i < _visible.Count; i++)
             {
-                StopInteract();
-                return;
+                _presentations[i] = Describe(_visible[i]);
+                _reasons[i] = _target.UnavailableReason(_visible[i], _actor);
             }
-            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)interactUITransform);
-            selectedButton.Select();
-            _virtualPointer = Vector2.zero;
+            _wheel.Present(_presentations, _reasons, _visible.IndexOf(_selected));
         }
 
         public void UpdateSelection()
         {
-            if (_choiceObjects == null)
-                return;
-
-            if (VisibilityChanged())
-            {
-                RebuildButtons();
-                if (_choiceObjects == null)
-                    return;
-            }
-
-            for (int buttonIndex = 0; buttonIndex < _choiceObjects.Count; buttonIndex++)
-            {
-                int i = _buttonChoices[buttonIndex];
-                _choiceObjects[buttonIndex].GetComponent<ChoiceButton>()
-                    .SetAvailability(_target.ChoiceName(i, _interactor), _target.UnavailableReason(i, _interactor));
-            }
-
-            int step = _next != null && _next.WasPressedThisFrame() ? 1 :
-                _previous != null && _previous.WasPressedThisFrame() ? -1 : 0;
+            if (!IsOpen) return;
+            if (Mouse.current?.rightButton.wasPressedThisFrame == true || Gamepad.current?.buttonEast.wasPressedThisFrame == true)
+            { StopInteract(); return; }
+            RefreshChoices();
+            if (_visible.Count == 0) { StopInteract(); return; }
+            var next = InputSystem.actions?.FindAction("Next");
+            var previous = InputSystem.actions?.FindAction("Previous");
+            float scroll = Mouse.current?.scroll.ReadValue().y ?? 0;
+            int step = next?.WasPressedThisFrame() == true || scroll < 0 ? 1 : previous?.WasPressedThisFrame() == true || scroll > 0 ? -1 : 0;
             if (step != 0)
             {
-                int count = _choiceObjects.Count;
-                int current = Mathf.Max(0, _buttonChoices.IndexOf(_selectedIndex));
-                int buttonIndex = (current + step + count) % count;
-                _choiceObjects[buttonIndex].GetComponent<ChoiceButton>().Select();
-                _virtualPointer = Vector2.zero;
-                return;
+                _selected = _visible[(Mathf.Max(0, _visible.IndexOf(_selected)) + step + _visible.Count) % _visible.Count];
+                _pointer = Vector2.zero;
             }
-
-            if (Mouse.current == null)
-                return;
-            Vector2 delta = Mouse.current.delta.ReadValue();
-            if (delta == Vector2.zero)
-                return;
-
-            _virtualPointer = Vector2.ClampMagnitude(_virtualPointer + delta, PointerRange);
-            if (_virtualPointer.sqrMagnitude < PointerDeadZone * PointerDeadZone)
-                return;
-
-            RectTransform container = (RectTransform)interactUITransform;
-            Rect rect = container.rect;
-            if (rect.width <= 0f || rect.height <= 0f)
-                return;
-
-            Vector2 pointer = _virtualPointer / PointerRange;
-            ChoiceButton closest = null;
-            float closestDistance = float.PositiveInfinity;
-            foreach (GameObject button in _choiceObjects)
+            else
             {
-                RectTransform buttonRect = (RectTransform)button.transform;
-                Vector3 center = container.InverseTransformPoint(buttonRect.TransformPoint(buttonRect.rect.center));
-                Vector2 position = new Vector2(
-                    (center.x - rect.center.x) * 2f / rect.width,
-                    (center.y - rect.center.y) * 2f / rect.height);
-                float distance = (position - pointer).sqrMagnitude;
-                if (distance < closestDistance)
+                Vector2 stick = Gamepad.current?.rightStick.ReadValue() ?? Vector2.zero;
+                if (HudInput.Gamepad && stick.sqrMagnitude > .25f) _pointer = stick * 150;
+                else if (Mouse.current != null && Mouse.current.delta.ReadValue() != Vector2.zero)
+                    _pointer = Vector2.ClampMagnitude(_pointer + Mouse.current.delta.ReadValue(), 150);
+                if (_pointer.sqrMagnitude > 35 * 35)
                 {
-                    closestDistance = distance;
-                    closest = button.GetComponent<ChoiceButton>();
+                    int index = RadialSelection.Index(_pointer.x, _pointer.y, _visible.Count);
+                    if (index >= 0) _selected = _visible[index];
                 }
             }
-
-            if (closest != null)
-                closest.Select();
+            RefreshSelection();
         }
 
         public void ConfirmInteract()
         {
-            if (_choiceObjects == null)
-                return;
-
-            Choice choice = _selectedChoice;
-            Player interactor = _interactor;
-            string reason = _target.UnavailableReason(_selectedIndex, interactor);
+            if (!IsOpen) return;
+            // Revalidate the source index: occupancy and held items can change while the wheel is open.
+            var target = _target;
+            var actor = _actor;
+            int index = _selected;
+            string reason = index < 0 || !target.IsVisible(index, actor) ? "This action is no longer available" : target.UnavailableReason(index, actor);
             StopInteract();
-            if (reason != null)
-                ShowMessage(reason);
-            else
-            {
-                choice?.OnInteract?.Invoke(interactor);
-                interactor.NotifyInteract();
-            }
+            if (reason != null) ShowMessage(reason);
+            else { target.Choices[index]?.OnInteract?.Invoke(actor); actor.NotifyInteract(); }
         }
 
         public void StopInteract()
         {
-            if (_choiceObjects == null)
-                return;
-
-            List<GameObject> buttons = _choiceObjects;
-            _choiceObjects = null;
-            _buttonChoices.Clear();
-            _selectedChoice = null;
-            _interactor = null;
-            _target = null;
-            if (_eventSystem != null)
-                _eventSystem.sendNavigationEvents = _previousNavigationEvents;
-            _eventSystem = null;
-            interactUI.SetActive(false);
-            foreach (GameObject button in buttons)
-                Destroy(button);
-
-            Action onClosed = _onClosed;
-            _onClosed = null;
-            onClosed?.Invoke();
+            if (!IsOpen && _closed == null) return;
+            _target = null; _actor = null;
+            _hud.WheelRoot.gameObject.SetActive(false);
+            var callback = _closed; _closed = null; callback?.Invoke();
         }
 
-        public void ShowMessage(string text)
-        {
-            _message.text = text;
-            _messageUntil = Time.unscaledTime + 2.5f;
-            _message.gameObject.SetActive(true);
-        }
+        public void ShowMessage(string text) => _hud.ShowMessage(text);
+        public void HideHud() => _hud.Hide();
 
-        private void Update()
+        public void UpdateHud(Player actor, Interactable target, float progress)
         {
-            if (_message.gameObject.activeSelf && Time.unscaledTime >= _messageUntil)
-                _message.gameObject.SetActive(false);
-        }
-
-        public void UpdateHud(string hint, Camera camera, Collider target)
-        {
-            if (!_hint)
-                return;
-
-            _hint.text = hint ?? "";
-            bool showFrame = camera != null && target != null;
-            if (showFrame)
+            HudInput.Poll();
+            if (target)
             {
-                Bounds bounds = target.bounds;
-                Vector2 min = new Vector2(Screen.width, Screen.height);
-                Vector2 max = Vector2.zero;
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 corner = bounds.center + Vector3.Scale(bounds.extents,
-                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                    Vector3 point = camera.WorldToScreenPoint(corner);
-                    if (point.z <= 0f) continue;
-                    min = Vector2.Min(min, point);
-                    max = Vector2.Max(max, point);
-                }
-                min = new Vector2(Mathf.Clamp(min.x, 0, Screen.width), Mathf.Clamp(min.y, 0, Screen.height));
-                max = new Vector2(Mathf.Clamp(max.x, 0, Screen.width), Mathf.Clamp(max.y, 0, Screen.height));
-                showFrame = max.x > min.x && max.y > min.y;
-                if (showFrame)
-                {
-                    SetFrame(_frame[0], new Vector2(min.x, min.y), new Vector2(max.x - min.x, 2));
-                    SetFrame(_frame[1], new Vector2(min.x, max.y), new Vector2(max.x - min.x, 2));
-                    SetFrame(_frame[2], new Vector2(min.x, min.y), new Vector2(2, max.y - min.y));
-                    SetFrame(_frame[3], new Vector2(max.x, min.y), new Vector2(2, max.y - min.y));
-                }
+                var candidate = target.GetComponent<IJourneyHudSource>();
+                if (candidate is MonoBehaviour behaviour) { _source = candidate; _sourceBehaviour = behaviour; }
             }
-            foreach (RectTransform edge in _frame)
-                if (edge)
-                    edge.gameObject.SetActive(showFrame);
-        }
-
-        private static void SetFrame(RectTransform edge, Vector2 position, Vector2 size)
-        {
-            edge.anchoredPosition = position;
-            edge.sizeDelta = size;
-        }
-
-        private void CreateHud()
-        {
-            _hud = new GameObject("Interaction HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            Canvas canvas = _hud.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 20;
-            _hint = CreateText("Hint", new Vector2(0.5f, 0.28f), new Vector2(800, 100));
-            _message = CreateText("Message", new Vector2(0.5f, 0.18f), new Vector2(800, 60));
-            _message.gameObject.SetActive(false);
-            for (int i = 0; i < _frame.Length; i++)
-            {
-                var edge = new GameObject("Target edge", typeof(RectTransform), typeof(Image));
-                edge.transform.SetParent(_hud.transform, false);
-                _frame[i] = edge.GetComponent<RectTransform>();
-                _frame[i].anchorMin = _frame[i].anchorMax = Vector2.zero;
-                _frame[i].pivot = Vector2.zero;
-                edge.GetComponent<Image>().color = new Color(1f, 0.85f, 0.25f, 0.9f);
-                edge.GetComponent<Image>().raycastTarget = false;
-                edge.SetActive(false);
-            }
-        }
-
-        private TextMeshProUGUI CreateText(string name, Vector2 anchor, Vector2 size)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(_hud.transform, false);
-            var rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = rect.anchorMax = anchor;
-            rect.sizeDelta = size;
-            var text = go.GetComponent<TextMeshProUGUI>();
-            text.fontSize = 22;
-            text.alignment = TextAlignmentOptions.Center;
-            text.raycastTarget = false;
-            text.color = Color.white;
-            text.outlineWidth = 0.2f;
-            return text;
+            JourneyHudData data = _sourceBehaviour && _source != null ? _source.ReadHud(actor) : default;
+            if (actor.TryGetComponent<JourneyPlayer>(out var journey)) data.Checkpoint = journey.CheckpointHint;
+            _hud.Present(actor, target, progress, IsOpen, data);
         }
 
         private void OnDestroy()
         {
-            if (_eventSystem != null)
-                _eventSystem.sendNavigationEvents = _previousNavigationEvents;
-            if (_hud != null)
-                Destroy(_hud);
+            var callback = _closed; _closed = null; callback?.Invoke();
+            if (_hud) Destroy(_hud.gameObject);
         }
     }
 }

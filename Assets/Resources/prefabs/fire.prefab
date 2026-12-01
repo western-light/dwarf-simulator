@@ -195,6 +195,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1014715700910091242}
+  - component: {fileID: 898113760224100112}
   m_Layer: 0
   m_Name: fire
   m_TagString: Untagged
@@ -1067,3 +1068,20 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4754770164399790, guid: 90a10b03662f1af4ca682d7cbcf77ad3, type: 3}
   m_PrefabInstance: {fileID: 8539594229654377682}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &898113760224100112
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7006968310507774509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89c4b186e4e60b12893a379724fe064f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  checkpointName: Campfire
+  activationRadius: 6
+  alwaysLit: 0
+  respawnPoints: []
+  vehicleRespawnPoint: {fileID: 0}

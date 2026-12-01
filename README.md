@@ -81,18 +81,75 @@ occurrence par événement, avec l'atténuation et la direction correspondant
 à leur position. Vérifier aussi un client arrivant en cours de partie et les
 allers-retours menu/partie pour la musique et l'arrêt des boucles.
 
-## Interactions
+## Interactions et HUD
 
-Approchez-vous d'un objet et regardez dans sa direction : le nom de l'action
-apparaît lorsqu'il est accessible. Un cadre peut aussi signaler certains objets,
-mais pas la voiture. Un appui court sur Interagir
-exécute l'action proposée ; maintenez la touche pour afficher les choix, puis
-relâchez-la pour confirmer. Dans le menu, utilisez la souris ou les commandes
-Précédent/Suivant (1 et 2 au clavier, croix directionnelle à la manette).
-Les touches configurées sont affichées à l'écran.
+Les textes en jeu sont en anglais. Le HUD affiche des touches visuelles selon
+le périphérique actif et les raccourcis configurés. Un appui court sur Interact
+exécute l'action proposée ; maintenir ouvre la roue, relâcher confirme.
+La souris ou le stick droit choisissent un secteur de la roue. Places et
+améliorations sont affichées ensemble dans le même anneau. La molette ou
+Previous/Next parcourent aussi les actions, sans changer de catégorie.
+Clic droit ou le bouton Est de la manette annulent la roue.
+Les choix indisponibles restent lisibles avec leur raison, et sont vérifiés de
+nouveau au moment de confirmer.
 
-La voiture propose les places Direction et Pédales, avec leur disponibilité.
-Une fois assis, un appui court sur Interagir demande l'autre place, et Saut
-permet de sortir. Si l'autre place est occupée, l'interaction échange
-immédiatement les deux joueurs. Un joueur à pied ne peut pas prendre une place
-occupée. Le serveur arbitre les demandes simultanées.
+Seats propose Steering, Pedals, Passenger et, une fois assis, Exit vehicle.
+Jump permet aussi de descendre directement. Une place de contrôle occupée
+nécessite l'accord de l'autre joueur : sa roue affiche Accept swap. Le serveur
+arbitre les demandes. La jauge de vision du conducteur est partagée avec son
+partenaire ; le HUD alerte quand il est temps d'échanger. Upgrades montre les
+pièces disponibles, leurs effets et ce qui sera remplacé ou rendu en main.
+
+## Feux de camp et réapparition
+
+Le prefab `Assets/Resources/prefabs/fire.prefab` porte `CampfireCheckpoint`.
+Dans MenuScene il reste allumé. Dans le monde il est éteint jusqu'à ce qu'un
+joueur arrive dans son rayon (6 m par défaut). Le serveur valide la proximité,
+active le feu et enregistre le point de retour pour tout l'équipage. L'historique
+des feux est transmis aux joueurs qui rejoignent en cours de partie.
+La progression dure le temps de la partie, sans sauvegarde entre deux sessions.
+
+Les champs `Respawn Points` et `Vehicle Respawn Point` permettent de placer des
+points précis sur un terrain dégagé. Sans point explicite, le système cherche
+un sol praticable autour du feu, en évitant les volumes dangereux et obstacles.
+Les clés des feux dépendent de leur scène et position : ne pas déplacer un feu
+pendant une partie réseau. La plage n'existe pas encore ; le HUD affiche
+l'objectif sans inventer de distance ou déclencher une victoire.
+
+Les préfabriqués Water du pack Low Poly Modular Terrain portent `JourneyHazard`
+qui crée un volume sous leur surface. Pour une autre étendue d'eau, ajouter ce
+composant ; pour un piège, désactiver Water Surface et fournir un Collider
+Trigger. `Player.Kill()` est le point d'entrée d'un futur système de santé.
+Une chute sous -30 m déclenche aussi un retour de secours ; le seuil à pied
+est configurable sur `JourneyPlayer` dans le prefab du joueur.
+
+La mort à pied ramène le joueur au dernier feu partagé, ou à son point de départ
+si aucun feu n'est activé. Si la voiture tombe dans l'eau, elle revient avec ses
+occupants. L'écran existant avec le nain animé couvre la transition, puis le
+serveur valide la téléportation et remet les vitesses à zéro. Un délai de secours
+évite qu'un client déconnecté bloque le retour de la voiture.
+
+Vérification en hôte + client : activer un feu avec un seul joueur, vérifier les
+deux flammes et le HUD, rejoindre ensuite avec un client tardif, tester la mort
+à pied et la chute de la voiture dans l'eau. Vérifier également l'échange de
+places accepté/refusé et le remplacement d'une amélioration avec les mains
+pleines. Les tests EditMode `JourneyHudTests` couvrent les directions de la roue,
+les références de prefabs et les volumes de retour.
+
+## EOS dans l'éditeur Linux
+
+La connexion réutilise les identifiants Device ID déjà présents ; elle ne les
+crée que lorsque Login renvoie NotFound. Les demandes de connexion concurrentes
+partagent la même opération et le statut natif est vérifié avant de réutiliser
+une session.
+
+`Assets/EOSFixes/EOS.Core.asmref` compile l'extension de cycle de vie dans
+l'assembly EOS Core, sans modifier PackageCache. Sous Linux, l'extension libère
+la plateforme native et ses notifications à l'arrêt du Play Mode ou avant un
+rechargement de scripts. Le SDK reste chargé, conformément à sa contrainte de
+réinitialisation. Cela évite de conserver les anciennes connexions de messagerie
+avec leurs jetons expirés. Après installation de cette correction, redémarrer
+Unity une fois pour éliminer les anciennes plateformes déjà abandonnées.
+Si un refus STOMP 401 persiste dans une nouvelle session propre, vérifier la
+configuration/politique du client EOS et l'utilisation simultanée du même Device
+ID ; la correction locale ne modifie pas les droits dans le portail Epic.

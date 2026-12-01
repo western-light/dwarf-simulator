@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2aff34c811caf29959cab54ac0cce69f, type: 3}
   m_Name: Vision_Visor
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarUpgradeDefinition
-  displayName: Visiere teintee
+  displayName: Tinted visor
   slot: 4
   stats:
     gripBonus: 0

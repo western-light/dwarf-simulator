@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2aff34c811caf29959cab54ac0cce69f, type: 3}
   m_Name: Engine_V8
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarUpgradeDefinition
-  displayName: Moteur V8
+  displayName: V8 engine
   slot: 2
   stats:
     gripBonus: -0.05

@@ -41,13 +41,31 @@ namespace DwarfSimulator.Lobby.EOS
 
         [System.NonSerialized] private string _playerName;
 
-        public override bool isLoggedIn => EOSManager.Instance.HasLoggedInWithConnect();
+        [NonSerialized] private Task _loginTask;
+
+        public override bool isLoggedIn
+        {
+            get
+            {
+                var manager = EOSManager.Instance;
+                var id = manager.GetProductUserId();
+                if (id == null || !id.IsValid() || manager.GetEOSPlatformInterface() == null) return false;
+                return manager.GetEOSConnectInterface().GetLoginStatus(id) == LoginStatus.LoggedIn;
+            }
+        }
 
         public override string playerId => isLoggedIn ? EOSManager.Instance.GetProductUserId().ToString() : null;
 
         public override string playerName => _playerName;
 
-        public override async Task Login(ViewStack stack)
+        public override Task Login(ViewStack stack)
+        {
+            // Lobby refresh and reconnect can request login in the same frame.
+            if (_loginTask != null && !_loginTask.IsCompleted) return _loginTask;
+            return _loginTask = LoginOnce();
+        }
+
+        private async Task LoginOnce()
         {
             if (EOSManager.Instance.GetEOSPlatformInterface() == null)
             {
@@ -55,9 +73,9 @@ namespace DwarfSimulator.Lobby.EOS
                     $"[{name}] The EOS platform is not initialized. Add an EOSManager to the menu scene and fill in the EOS configuration.");
             }
 
-            // Always perform a fresh Connect login. With Enter Play Mode domain reload
-            // disabled, EOSManager's static ProductUserId can briefly contain the value
-            // from the previous play session and make isLoggedIn return a stale true.
+            // Query native status, rather than treating a cached ProductUserId as a session.
+            // Reuse a live session instead of opening another messaging connection.
+            if (isLoggedIn && !string.IsNullOrEmpty(_playerName)) return;
             string displayName;
             Result result;
 
@@ -92,36 +110,44 @@ namespace DwarfSimulator.Lobby.EOS
         private static Task<Result> LoginWithDeviceId(string displayName)
         {
             var tcs = new TaskCompletionSource<Result>();
-            var connect = EOSManager.Instance.GetEOSConnectInterface();
-            var options = new Epic.OnlineServices.Connect.CreateDeviceIdOptions
+            bool attemptedCreate = false, attemptedUser = false;
+            void LoginExisting()
             {
-                DeviceModel = Truncate(SystemInfo.deviceModel, 64),
-            };
-
-            connect.CreateDeviceId(ref options, null, (ref Epic.OnlineServices.Connect.CreateDeviceIdCallbackInfo created) =>
-            {
-                // DuplicateNotAllowed means this device already has an id: the normal case after the first run.
-                if (created.ResultCode != Result.Success && created.ResultCode != Result.DuplicateNotAllowed)
-                {
-                    tcs.TrySetResult(created.ResultCode);
-                    return;
-                }
-
                 EOSManager.Instance.StartConnectLoginWithDeviceToken(displayName, info =>
                 {
-                    // A Device ID exists before its first Product User is created.
-                    // EOS returns InvalidUser with a continuance token in that case.
-                    if (info.ResultCode == Result.InvalidUser)
+                    if (!Common.IsOperationComplete(info.ResultCode)) return;
+                    if (info.ResultCode == Result.NotFound && !attemptedCreate)
                     {
-                        EOSManager.Instance.CreateConnectUserWithContinuanceToken(info.ContinuanceToken,
-                            createdUser => tcs.TrySetResult(createdUser.ResultCode));
+                        attemptedCreate = true;
+                        var options = new Epic.OnlineServices.Connect.CreateDeviceIdOptions
+                        { DeviceModel = Truncate(SystemInfo.deviceModel, 64) };
+                        EOSManager.Instance.GetEOSConnectInterface().CreateDeviceId(ref options, null,
+                            (ref Epic.OnlineServices.Connect.CreateDeviceIdCallbackInfo created) =>
+                            {
+                                if (!Common.IsOperationComplete(created.ResultCode)) return;
+                                if (created.ResultCode == Result.Success || created.ResultCode == Result.DuplicateNotAllowed)
+                                    LoginExisting();
+                                else tcs.TrySetResult(created.ResultCode);
+                            });
                         return;
                     }
-
+                    if (info.ResultCode == Result.InvalidUser && info.ContinuanceToken != null && !attemptedUser)
+                    {
+                        attemptedUser = true;
+                        EOSManager.Instance.CreateConnectUserWithContinuanceToken(info.ContinuanceToken, created =>
+                        {
+                            if (!Common.IsOperationComplete(created.ResultCode)) return;
+                            // Install the manager's expiration/status callbacks for the new user too.
+                            if (created.ResultCode == Result.Success) LoginExisting();
+                            else tcs.TrySetResult(created.ResultCode);
+                        });
+                        return;
+                    }
                     tcs.TrySetResult(info.ResultCode);
                 });
-            });
-
+            }
+            // Device credentials persist across launches; create only when Login reports them missing.
+            LoginExisting();
             return tcs.Task;
         }
 
@@ -132,6 +158,7 @@ namespace DwarfSimulator.Lobby.EOS
             EOSManager.Instance.StartLoginWithLoginTypeAndToken(
                 Epic.OnlineServices.Auth.LoginCredentialType.Developer, _devAuthHost, credential, auth =>
                 {
+                    if (!Common.IsOperationComplete(auth.ResultCode)) return;
                     if (auth.ResultCode != Result.Success)
                     {
                         tcs.TrySetResult(auth.ResultCode);
@@ -140,6 +167,7 @@ namespace DwarfSimulator.Lobby.EOS
 
                     EOSManager.Instance.StartConnectLoginWithEpicAccount(auth.LocalUserId, connect =>
                     {
+                        if (!Common.IsOperationComplete(connect.ResultCode)) return;
                         // First Connect login for this Epic account: its ProductUserId must be created.
                         if (connect.ResultCode == Result.InvalidUser)
                         {

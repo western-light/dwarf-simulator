@@ -88,7 +88,7 @@ namespace DwarfSimulator.Tests
             serialized.FindProperty("interactDistance").floatValue = 2f;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             Assert.IsNull(FindTarget(out string failure));
-            Assert.AreEqual("Trop loin", failure);
+            Assert.AreEqual("Too far away", failure);
 
             serialized.FindProperty("interactDistance").floatValue = 5f;
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -97,7 +97,7 @@ namespace DwarfSimulator.Tests
             _obstacle.transform.position = new Vector3(0, 0.8f, 2);
             Physics.SyncTransforms();
             Assert.IsNull(FindTarget(out failure));
-            Assert.AreEqual("Interaction bloquee", failure);
+            Assert.AreEqual("Interaction blocked", failure);
         }
 
         private Interactable FindTarget(out string failure)

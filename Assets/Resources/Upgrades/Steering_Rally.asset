@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2aff34c811caf29959cab54ac0cce69f, type: 3}
   m_Name: Steering_Rally
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarUpgradeDefinition
-  displayName: Volant de rallye
+  displayName: Rally steering wheel
   slot: 1
   stats:
     gripBonus: 0.05

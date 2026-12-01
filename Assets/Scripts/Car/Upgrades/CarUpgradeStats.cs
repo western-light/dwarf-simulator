@@ -21,10 +21,10 @@ namespace DwarfSimulator.Car
         {
             switch (slot)
             {
-                case CarUpgradeSlot.Wheels: return "Roues";
-                case CarUpgradeSlot.SteeringWheel: return "Volant";
-                case CarUpgradeSlot.Engine: return "Moteur";
-                case CarUpgradeSlot.Brakes: return "Freins";
+                case CarUpgradeSlot.Wheels: return "Wheels";
+                case CarUpgradeSlot.SteeringWheel: return "Steering";
+                case CarUpgradeSlot.Engine: return "Engine";
+                case CarUpgradeSlot.Brakes: return "Brakes";
                 case CarUpgradeSlot.Vision: return "Vision";
                 default: return slot.ToString();
             }
@@ -68,18 +68,25 @@ namespace DwarfSimulator.Car
         public string Describe()
         {
             var parts = new List<string>();
-            AddPercent(parts, "adherence", gripBonus);
-            AddPercent(parts, "roulement", -rollingResistanceReduction);
-            AddPercent(parts, "braquage", steerAngleBonus);
-            AddPercent(parts, "virages", turnSpeedBonus);
-            AddPercent(parts, "couple", torqueBonus);
-            AddPercent(parts, "vitesse max", topSpeedBonus);
-            AddPercent(parts, "freinage", brakeBonus);
-            AddPercent(parts, "tenue de vue", blackoutDurationBonus);
-            AddPercent(parts, "recuperation de vue", recoverySpeedBonus);
+            AddPercent(parts, "grip", gripBonus);
+            AddPercent(parts, "rolling resistance", -rollingResistanceReduction);
+            AddPercent(parts, "steering angle", steerAngleBonus);
+            AddPercent(parts, "turn speed", turnSpeedBonus);
+            AddPercent(parts, "torque", torqueBonus);
+            AddPercent(parts, "top speed", topSpeedBonus);
+            AddPercent(parts, "braking", brakeBonus);
+            AddPercent(parts, "vision endurance", blackoutDurationBonus);
+            AddPercent(parts, "vision recovery", recoverySpeedBonus);
             if (downforce > 0f)
-                parts.Add($"+{downforce:0.##} appui");
-            return parts.Count == 0 ? "aucun effet" : string.Join(", ", parts);
+                parts.Add($"+{downforce:0.##} downforce");
+            return parts.Count == 0 ? "no effect" : string.Join(", ", parts);
+        }
+
+        public string WheelDescription()
+        {
+            return Describe().Replace("rolling resistance", "drag").Replace("steering angle", "steering")
+                .Replace("turn speed", "turning").Replace("top speed", "speed")
+                .Replace("vision endurance", "vision").Replace("vision recovery", "recovery");
         }
 
         private static void AddPercent(List<string> parts, string label, float value)

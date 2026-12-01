@@ -10,7 +10,7 @@ using DwarfSimulator.Audio;
 namespace DwarfSimulator.Car
 {
     [RequireComponent(typeof(Interactable))]
-    public class LootItem : NetworkBehaviour, IInteractionAvailability
+    public class LootItem : NetworkBehaviour, IInteractionAvailability, IInteractionPresentation
     {
         public struct LootState : IPackedAuto
         {
@@ -56,10 +56,7 @@ namespace DwarfSimulator.Car
         private float _phase;
         private InputAction _dropAction;
         private Player.Player _hintTarget;
-        private string _hintText;
-        private string _hintLabel;
-        private bool _hintSeated;
-        private string _dropBinding = "?";
+        private CarUpgradeDefinition _hintDefinition;
 
         public CarUpgradeDefinition Definition
         {
@@ -108,7 +105,7 @@ namespace DwarfSimulator.Car
 
             var pickUp = new Choice
             {
-                Name = "Ramasser",
+                Name = "Pick up",
                 Color = Color.white,
                 Default = true,
                 OnInteract = new UnityEvent<Player.Player>()
@@ -137,8 +134,7 @@ namespace DwarfSimulator.Car
         {
             base.OnSpawned();
             _dropAction = InputSystem.actions?.FindAction("Crouch");
-            _dropBinding = DropBinding();
-            _hintLabel = null;
+            _hintDefinition = null;
 
             if (isServer && _state.value.DefinitionId == 0)
             {
@@ -163,16 +159,17 @@ namespace DwarfSimulator.Car
         public string UnavailableReason(int choiceIndex, Player.Player player)
         {
             if (!isSpawned)
-                return "objet indisponible";
+                return "Item unavailable";
             LootState state = _state.value;
-            return state.Carrier.HasValue || state.Stored ? "objet deja pris" : null;
+            return state.Carrier.HasValue || state.Stored ? "Item already taken" : null;
         }
 
         private void Update()
         {
-            if (!isSpawned || _dropAction == null || !_dropAction.WasPressedThisFrame())
+            if (!isSpawned || DwarfSimulator.UI.LocalGameplayInput.Blocked || _dropAction == null || !_dropAction.WasPressedThisFrame())
                 return;
-            if (TryGetCarrier(out Player.Player carrier) && carrier.isOwner && !carrier.IsSeated)
+            if (TryGetCarrier(out Player.Player carrier) && carrier.isOwner && !carrier.IsSeated &&
+                (!carrier.TryGetComponent<Player.PlayerInteract>(out var interaction) || !interaction.IsInteractionOpen))
                 DropRpc();
         }
 
@@ -247,6 +244,14 @@ namespace DwarfSimulator.Car
             _visual.transform.localRotation = Quaternion.identity;
         }
 
+        public InteractionPresentation DescribeChoice(int index, Player.Player player)
+        {
+            var item = Definition;
+            return new InteractionPresentation("Pick up", item != null
+                ? item.DisplayName + "\n" + CarUpgradeSlots.Label(item.Slot) + "\n" + item.Stats.Describe()
+                : "Pick up this item.");
+        }
+
         private void UpdateHint(Player.Player carrier)
         {
             if (!carrier.isOwner)
@@ -254,25 +259,27 @@ namespace DwarfSimulator.Car
                 ClearHint();
                 return;
             }
-            if (_hintTarget != carrier)
-                ClearHint();
-            _hintTarget = carrier;
             CarUpgradeDefinition current = Definition;
-            string label = current != null ? current.DisplayName : "objet";
-            if (_hintLabel != label || _hintSeated != carrier.IsSeated)
+            if (_hintTarget == carrier && _hintDefinition == current && carrier.CarriedItem.Source == this) return;
+            ClearHint();
+            _hintTarget = carrier;
+            _hintDefinition = current;
+            string label = current != null ? current.DisplayName : "Item";
+            carrier.CarriedItem = new DwarfSimulator.Player.Interactor.CarriedItemHud
             {
-                _hintLabel = label;
-                _hintSeated = carrier.IsSeated;
-                _hintText = _hintSeated ? $"Porte : {label}" : $"Porte : {label} | {_dropBinding} : lacher";
-            }
-            carrier.CarryHint = _hintText;
+                Source = this, Name = label,
+                Category = current != null ? CarUpgradeSlots.Label(current.Slot) : "Item",
+                Detail = current != null ? current.Stats.Describe() : "",
+                Color = current != null ? current.Color : Color.white
+            };
         }
 
         private void ClearHint()
         {
-            if (_hintTarget != null && ReferenceEquals(_hintTarget.CarryHint, _hintText))
-                _hintTarget.CarryHint = null;
+            if (_hintTarget != null && _hintTarget.CarriedItem.Source == this)
+                _hintTarget.CarriedItem = default;
             _hintTarget = null;
+            _hintDefinition = null;
         }
 
         private void SetCollidersEnabled(bool value)
@@ -315,7 +322,7 @@ namespace DwarfSimulator.Car
 
             _interactable.SetDisplayName(current != null
                 ? $"{current.DisplayName} [{CarUpgradeSlots.Label(current.Slot)}]"
-                : "Objet");
+                : "Item");
             Color shine = ShineColor(current != null ? current.Color : Color.white);
             _interactable.SetGlow(shine, glowIntensity);
             _shine.color = shine;
@@ -353,19 +360,19 @@ namespace DwarfSimulator.Car
             LootState state = _state.value;
             if (state.Carrier.HasValue || state.Stored)
             {
-                Notify(info.sender, "Objet deja pris");
+                Notify(info.sender, "Item already taken");
                 return;
             }
             if (!Player.Player.TryGetPlayer(info.sender, out var player))
                 return;
             if (player.IsSeated)
             {
-                Notify(info.sender, "Impossible de ramasser assis");
+                Notify(info.sender, "Leave your seat before picking up an item");
                 return;
             }
             if (!IsInReach(player))
             {
-                Notify(info.sender, "Trop loin");
+                Notify(info.sender, "Too far away");
                 return;
             }
 
@@ -379,7 +386,7 @@ namespace DwarfSimulator.Car
             CarUpgradeDefinition current = Definition;
             if (current != null)
                 Notify(info.sender,
-                    $"{current.DisplayName} : {current.Stats.Describe()}\nMaintenir Interagir sur la voiture pour l'installer");
+                    $"Picked up {current.DisplayName}\nInstall it from the vehicle's upgrade wheel");
         }
 
         [ServerRpc(requireOwnership: false)]
@@ -457,18 +464,7 @@ namespace DwarfSimulator.Car
             return best <= interaction.InteractDistance + reachTolerance;
         }
 
-        private string DropBinding()
-        {
-            if (_dropAction == null)
-                return "?";
-            for (int i = 0; i < _dropAction.bindings.Count; i++)
-            {
-                string path = _dropAction.bindings[i].effectivePath;
-                if (path != null && path.StartsWith("<Keyboard>"))
-                    return _dropAction.GetBindingDisplayString(i);
-            }
-            return _dropAction.GetBindingDisplayString(0);
-        }
+
 
         [TargetRpc]
         private void Notify(PlayerID target, string message)

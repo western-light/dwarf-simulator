@@ -330,10 +330,10 @@ MonoBehaviour:
   _parent: {fileID: 0}
   _invertedPathToNearestParent: 
   _directChildren: []
-  displayName: Voiture
+  displayName: Vehicle
   showTargetFrame: 0
   choices:
-  - Name: Direction
+  - Name: Steering
     Icon: {fileID: 0}
     Color: {r: 1, g: 1, b: 1, a: 1}
     OnInteract:
@@ -352,7 +352,7 @@ MonoBehaviour:
             m_BoolArgument: 0
           m_CallState: 2
     Default: 0
-  - Name: Pedales
+  - Name: Pedals
     Icon: {fileID: 0}
     Color: {r: 1, g: 1, b: 1, a: 1}
     OnInteract:
@@ -371,7 +371,7 @@ MonoBehaviour:
             m_BoolArgument: 0
           m_CallState: 2
     Default: 0
-  - Name: Passager
+  - Name: Passenger
     Icon: {fileID: 0}
     Color: {r: 1, g: 1, b: 1, a: 1}
     OnInteract:

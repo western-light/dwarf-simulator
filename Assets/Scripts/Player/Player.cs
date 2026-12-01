@@ -20,10 +20,11 @@ namespace DwarfSimulator.Player
         public bool IsSeated => Seat != null;
         public Interactable SeatInteractable { get; private set; }
         public string SeatDescription { get; private set; }
-        public string CarryHint { get; set; }
+        public Interactor.CarriedItemHud CarriedItem { get; set; }
 
         private void Awake()
         {
+            if (!TryGetComponent<JourneyPlayer>(out _)) gameObject.AddComponent<JourneyPlayer>();
             _collider = GetComponent<Collider>();
             _rigidbody = GetComponent<Rigidbody>();
             _networkTransform = GetComponent<NetworkTransform>();
@@ -53,6 +54,7 @@ namespace DwarfSimulator.Player
         protected override void OnSpawned()
         {
             base.OnSpawned();
+            InitializeJourney();
 
             if (isOwner)
             {
@@ -66,6 +68,8 @@ namespace DwarfSimulator.Player
 
         protected override void OnDespawned()
         {
+            _visitedCamps.onChanged -= OnCampsChanged;
+            if (isOwner && _journeyTransition) GameLoadingScreen.Current?.Dismiss();
             _customisation.onChanged -= ApplyCustomisation;
             base.OnDespawned();
         }

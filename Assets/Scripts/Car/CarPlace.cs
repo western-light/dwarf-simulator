@@ -159,6 +159,7 @@ namespace DwarfSimulator.Car
             if (!TryGetComponent(out _cockpit))
                 _cockpit = gameObject.AddComponent<CarCockpit>();
             _cockpit.Build(bottom);
+            InitializeJourneyInteractions();
             InitializeUpgrades();
             if (!TryGetComponent(out _soundEmitter))
                 _soundEmitter = gameObject.AddComponent<CarSoundEmitter>();
@@ -178,6 +179,9 @@ namespace DwarfSimulator.Car
             OnLoadoutChanged(_loadout.value);
             SpawnLoot();
 
+            _recovering = false;
+            _awaitingRecovery = false;
+            _journeyStartSaved = false;
             _seats.onChanged += OnAssignmentsChanged;
             OnAssignmentsChanged(_seats.value);
         }
@@ -198,6 +202,7 @@ namespace DwarfSimulator.Car
 
         private void Update()
         {
+            UpdateJourneyState();
             if (!isSpawned)
                 return;
 
@@ -281,24 +286,26 @@ namespace DwarfSimulator.Car
         public string UnavailableReason(int choiceIndex, Player.Player player)
         {
             if (!isSpawned)
-                return "interaction indisponible";
+                return "Unavailable";
+            if (choiceIndex == _exitChoice)
+                return player != null && player.IsSeated && player.SeatInteractable == _interactable ? null : "Already outside";
             if (IsUpgradeChoice(choiceIndex))
                 return UpgradeUnavailableReason(choiceIndex, player);
             if (choiceIndex < 0 || choiceIndex > 2)
-                return "interaction indisponible";
+                return "Unavailable";
             PlayerID? owner = player != null ? player.owner : null;
             SeatAssignments seats = _seats.value;
             if (choiceIndex == 2)
             {
                 if (owner.HasValue && seats.IsPassenger(owner.Value))
-                    return "place actuelle";
-                return seats.HasFreePassengerSeat(PassengerSeatCount) ? null : "voiture pleine";
+                    return "Current seat";
+                return seats.HasFreePassengerSeat(PassengerSeatCount) ? null : "Vehicle full";
             }
             PlayerID? seat = choiceIndex == 0 ? seats.Top : seats.Bottom;
             PlayerID? otherSeat = choiceIndex == 0 ? seats.Bottom : seats.Top;
             if (owner.HasValue && seat == owner)
-                return "place actuelle";
-            return seat.HasValue && (!owner.HasValue || otherSeat != owner) ? "place occupee" : null;
+                return "Current seat";
+            return seat.HasValue && (!owner.HasValue || otherSeat != owner) ? "Seat taken" : null;
         }
 
         public string ChoiceName(int choiceIndex, Player.Player player, string defaultName)
@@ -312,10 +319,10 @@ namespace DwarfSimulator.Car
             if (!seats.IsSwap(self, choiceIndex == 0))
                 return defaultName;
             if (seats.SwapRequester == self)
-                return $"{defaultName} (annuler la demande d'echange)";
+                return $"{defaultName} (cancel swap request)";
             if (seats.SwapRequester.HasValue)
-                return $"{defaultName} (accepter l'echange)";
-            return $"{defaultName} (proposer d'echanger)";
+                return $"{defaultName} (accept seat swap)";
+            return $"{defaultName} (request seat swap)";
         }
 
         private void OnAssignmentsChanged(SeatAssignments seats)
@@ -327,6 +334,7 @@ namespace DwarfSimulator.Car
                 RefreshControlMode();
             }
             _inputNeedsSending = true;
+            if (isServer) _driverFatigue.value = 0;
             ReconcileSeats();
         }
 
@@ -419,7 +427,7 @@ namespace DwarfSimulator.Car
 
             if (newPlayer != null)
             {
-                string description = seat == top ? "Direction" : seat == bottom ? "Pedales" : "Passager";
+                string description = seat == top ? "Steering" : seat == bottom ? "Pedals" : "Passenger";
                 newPlayer.SitIn(seat, GetComponent<Interactable>(), description);
                 if (seat == top)
                     newPlayer.SetLimbTargets(_cockpit.LeftGrip, _cockpit.RightGrip, null, null);
@@ -449,15 +457,16 @@ namespace DwarfSimulator.Car
         [ServerRpc(requireOwnership: false)]
         private void RequestSeatRpc(bool onTop, RPCInfo info = default)
         {
+            if (_awaitingRecovery) { SeatRequestFailed(info.sender, "Vehicle is recovering"); return; }
             if (!Player.Player.TryGetPlayer(info.sender, out var player))
             {
-                SeatRequestFailed(info.sender, "Joueur indisponible");
+                SeatRequestFailed(info.sender, "Player unavailable");
                 return;
             }
             SeatAssignments seats = _seats.value;
             if (!seats.TryAssign(info.sender, onTop, out SeatAssignments updated))
             {
-                SeatRequestFailed(info.sender, "Place occupee ou deja selectionnee");
+                SeatRequestFailed(info.sender, "Seat taken or already selected");
                 return;
             }
             if (seats.IsSwap(info.sender, onTop))
@@ -470,11 +479,11 @@ namespace DwarfSimulator.Car
                     _seats.value = seats;
                     if (cancelling)
                     {
-                        SeatRequestFailed(info.sender, "Demande d'echange annulee");
+                        SeatRequestFailed(info.sender, "Seat swap cancelled");
                         return;
                     }
-                    SeatRequestFailed(info.sender, "Demande d'echange envoyee");
-                    SeatRequestFailed(other, "L'autre joueur propose d'echanger de place");
+                    SeatRequestFailed(info.sender, "Seat swap requested");
+                    SeatRequestFailed(other, "Your partner wants to swap seats");
                     return;
                 }
             }
@@ -488,20 +497,21 @@ namespace DwarfSimulator.Car
         [ServerRpc(requireOwnership: false)]
         private void RequestPassengerSeatRpc(RPCInfo info = default)
         {
+            if (_awaitingRecovery) { SeatRequestFailed(info.sender, "Vehicle is recovering"); return; }
             if (!Player.Player.TryGetPlayer(info.sender, out var player))
             {
-                SeatRequestFailed(info.sender, "Joueur indisponible");
+                SeatRequestFailed(info.sender, "Player unavailable");
                 return;
             }
             SeatAssignments seats = _seats.value;
             if (seats.IsPassenger(info.sender))
             {
-                SeatRequestFailed(info.sender, "Vous etes deja passager");
+                SeatRequestFailed(info.sender, "Already a passenger");
                 return;
             }
             if (!seats.TryAssignPassenger(info.sender, PassengerSeatCount, out SeatAssignments updated))
             {
-                SeatRequestFailed(info.sender, "Aucune place passager libre");
+                SeatRequestFailed(info.sender, "No passenger seat available");
                 return;
             }
             if (!seats.Contains(info.sender) && !CanEnter(info.sender, player))
@@ -515,25 +525,25 @@ namespace DwarfSimulator.Car
         {
             if (player.IsSeated)
             {
-                SeatRequestFailed(sender, "Vous etes deja assis");
+                SeatRequestFailed(sender, "Already seated");
                 return false;
             }
             var interaction = player.GetComponent<Player.PlayerInteract>();
             if (interaction == null)
             {
                 Debug.LogError("Cannot validate a seat request without a player interaction component.", this);
-                SeatRequestFailed(sender, "Interaction indisponible");
+                SeatRequestFailed(sender, "Unavailable");
                 return false;
             }
             if (!TryGetInteractionDistance(player.transform.position + Vector3.up * 0.8f, out float distance))
             {
                 Debug.LogError("Cannot validate a seat request without an active car collider.", this);
-                SeatRequestFailed(sender, "Interaction indisponible");
+                SeatRequestFailed(sender, "Unavailable");
                 return false;
             }
             if (distance > interaction.InteractDistance)
             {
-                SeatRequestFailed(sender, "Trop loin");
+                SeatRequestFailed(sender, "Too far away");
                 return false;
             }
             return true;
@@ -568,6 +578,7 @@ namespace DwarfSimulator.Car
         [ServerRpc(requireOwnership: false)]
         private void LeaveSeatRpc(RPCInfo info = default)
         {
+            if (_awaitingRecovery) return;
             SeatAssignments seats = _seats.value;
             if (!seats.Contains(info.sender))
                 return;
@@ -578,6 +589,7 @@ namespace DwarfSimulator.Car
         [ServerRpc(requireOwnership: false)]
         private void SendInputRpc(float steer, float throttle, float brake, RPCInfo info = default)
         {
+            if (_awaitingRecovery) return;
             if (_seats.value.Top == info.sender)
                 _driver.SetRemoteSteer(steer);
             if (_seats.value.Bottom == info.sender)

@@ -14,9 +14,6 @@ namespace DwarfSimulator.Player
         [SerializeField, Range(0.01f, 0.5f)] private float screenTolerance = 0.22f;
 
         private InputAction _interact;
-        private InputAction _leave;
-        private InputAction _previous;
-        private InputAction _next;
         private Player _player;
         private PlayerMouvement _playerMouvement;
         private InteractorUI _ui;
@@ -42,9 +39,6 @@ namespace DwarfSimulator.Player
         private void Start()
         {
             _interact = InputSystem.actions?.FindAction("Interact");
-            _leave = InputSystem.actions?.FindAction("Jump");
-            _previous = InputSystem.actions?.FindAction("Previous");
-            _next = InputSystem.actions?.FindAction("Next");
             if (_interact == null)
             {
                 Debug.LogError("The Interact input action could not be found.", this);
@@ -63,7 +57,7 @@ namespace DwarfSimulator.Player
                     SetFocus(null);
                     CloseInteraction();
                     if (_ui != null)
-                        _ui.UpdateHud(null, null, null);
+                        _ui.HideHud();
                 }
                 return;
             }
@@ -81,20 +75,17 @@ namespace DwarfSimulator.Player
 
             Camera camera = Camera.main;
             Collider targetCollider = null;
-            string failure = "Aucun objet a portee";
+            string failure = "Nothing within reach";
             Interactable target = _player.IsSeated ? _player.SeatInteractable :
                 FindTarget(camera, out targetCollider, out failure);
             if (_player.IsSeated)
-                failure = "Interaction indisponible";
+                failure = "Unavailable";
             if (target != null && !target.isActiveAndEnabled)
                 target = null;
             SetFocus(_player.IsSeated ? null : target);
 
-            string hint = _interactionOpen
-                ? $"Choisir : souris ou {Binding(_previous)} / {Binding(_next)} | relacher {Binding(_interact)} pour confirmer"
-                : BuildHint(target);
-            _ui.UpdateHud(hint, camera,
-                _interactionOpen || _player.IsSeated || target == null || !target.ShowTargetFrame ? null : targetCollider);
+            _ui.UpdateHud(_player, target, _pressPending && holdDuration > 0
+                ? (Time.unscaledTime - _pressedAt) / holdDuration : 0f);
 
             if (!_interact.enabled)
             {
@@ -121,7 +112,7 @@ namespace DwarfSimulator.Player
                 if (_pressedTarget == null || target != _pressedTarget)
                 {
                     _pressPending = false;
-                    _ui.ShowMessage("Interaction interrompue");
+                    _ui.ShowMessage("Interaction interrupted");
                 }
                 else if (_interact.WasReleasedThisFrame())
                 {
@@ -143,7 +134,7 @@ namespace DwarfSimulator.Player
                 if (_currentInteractable == null || target != _currentInteractable)
                 {
                     CloseInteraction();
-                    _ui.ShowMessage("Interaction interrompue");
+                    _ui.ShowMessage("Interaction interrupted");
                 }
                 else if (_interact.WasReleasedThisFrame())
                     _ui.ConfirmInteract();
@@ -165,55 +156,13 @@ namespace DwarfSimulator.Player
                 _focused.SetFocused(true);
         }
 
-        private string BuildHint(Interactable target)
-        {
-            string hint = BuildTargetHint(target);
-            if (string.IsNullOrEmpty(_player.CarryHint))
-                return hint;
-            return string.IsNullOrEmpty(hint) ? _player.CarryHint : $"{hint}\n{_player.CarryHint}";
-        }
-
-        private string BuildTargetHint(Interactable target)
-        {
-            string interact = Binding(_interact);
-            string navigation = $"{Binding(_previous)} / {Binding(_next)}";
-            if (_player.IsSeated)
-            {
-                int seatedChoice = target != null ? target.DefaultChoice(_player) : -1;
-                string seatedAction = seatedChoice >= 0 ? target.ChoiceName(seatedChoice, _player) : "aucune place disponible";
-                return $"{_player.SeatDescription} | {Binding(_leave)} : sortir\n{interact} : {seatedAction} | maintenir : choix ({navigation})";
-            }
-            if (target == null)
-                return "";
-            int choice = target.DefaultChoice(_player);
-            string action = choice >= 0 ? target.ChoiceName(choice, _player) : "aucune action disponible";
-            return $"{target.DisplayName} - {action}\n{interact} : agir | maintenir : choix ({navigation})";
-        }
-
-        private static string Binding(InputAction action)
-        {
-            if (action == null)
-                return "?";
-            string keyboard = null;
-            string gamepad = null;
-            for (int i = 0; i < action.bindings.Count; i++)
-            {
-                string path = action.bindings[i].effectivePath;
-                if (path != null && path.StartsWith("<Keyboard>") && keyboard == null)
-                    keyboard = action.GetBindingDisplayString(i);
-                if (path != null && path.StartsWith("<Gamepad>") && gamepad == null)
-                    gamepad = action.GetBindingDisplayString(i);
-            }
-            return keyboard != null && gamepad != null ? $"{keyboard}/{gamepad}" : keyboard ?? gamepad ?? "?";
-        }
-
         private Interactable FindTarget(Camera camera, out Collider selectedCollider, out string failure)
         {
             selectedCollider = null;
-            failure = "Aucun objet a portee";
+            failure = "Nothing within reach";
             if (camera == null)
             {
-                failure = "Camera indisponible";
+                failure = "Camera unavailable";
                 return null;
             }
 
@@ -255,7 +204,7 @@ namespace DwarfSimulator.Player
                 float distance = Vector3.Distance(origin, point);
                 if (distance > interactDistance)
                 {
-                    failure = "Trop loin";
+                    failure = "Too far away";
                     continue;
                 }
                 Vector3 direction = point - origin;
@@ -276,7 +225,7 @@ namespace DwarfSimulator.Player
                 }
                 if (blocked)
                 {
-                    failure = "Interaction bloquee";
+                    failure = "Interaction blocked";
                     continue;
                 }
                 float score = screenDistance + distance * 0.01f;
@@ -300,13 +249,13 @@ namespace DwarfSimulator.Player
                         if (!target.IsVisible(i, _player) || target.Choices[i].MenuOnly)
                             continue;
                         string unavailable = target.UnavailableReason(i, _player);
-                        if (unavailable != null && unavailable != "place actuelle")
+                        if (unavailable != null && unavailable != "Current seat")
                         {
                             reason = unavailable;
                             break;
                         }
                     }
-                _ui.ShowMessage(reason ?? "Aucune action disponible");
+                _ui.ShowMessage(reason ?? "No action available");
                 return;
             }
             target.Choices[index].OnInteract?.Invoke(_player);
@@ -340,7 +289,7 @@ namespace DwarfSimulator.Player
             SetFocus(null);
             CloseInteraction();
             if (_ownedLastFrame && _ui != null)
-                _ui.UpdateHud(null, null, null);
+                _ui.HideHud();
             _ownedLastFrame = false;
         }
 
@@ -352,7 +301,7 @@ namespace DwarfSimulator.Player
             _pressPending = false;
             CloseInteraction();
             if (_ui != null)
-                _ui.UpdateHud(null, null, null);
+                _ui.HideHud();
         }
 
         private void CloseInteraction()
