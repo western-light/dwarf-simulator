@@ -123,7 +123,7 @@ sont `damageIgnoredMass`, `damageCooldown`, `repairAmount` et `repairCooldown`.
 
 Assis dans la voiture (n'importe quelle place), maintenez **H** (épaule droite
 à la manette) pour klaxonner et appuyez sur **L** (croix haut) pour allumer ou
-éteindre les phares. Ces touches sont rebindables dans Settings > Controls >
+éteindre les phares. Elles sont rappelées dans l'aide à l'écran quand on est assis. Ces touches sont rebindables dans Settings > Controls >
 Vehicle. Le klaxon est un son 3D synthétisé en code, entendu avec la distance ;
 il s'arrête si le joueur se lève ou après 8 secondes. Les phares sont deux
 projecteurs créés au-dessus des roues avant.
@@ -151,3 +151,13 @@ Pour vérifier en multijoueur : provoquer un choc à vitesse moyenne et regarder
 fumée chez les deux joueurs ; un choc violent doit éjecter un passager chez tous ;
 un joueur à pied répare la voiture ; le klaxon est entendu par l'autre joueur et
 disperse les moutons.
+
+### Éléments placés dans GameScene
+
+- `Sheep Herds` : trois troupeaux de quatre moutons à l'est du canal.
+- `Hazards/Canal Water Hazard` : `CarHazardZone` couvrant le canal sous la
+  surface de l'eau. Une voiture qui y tombe est freinée (vitesse limitée à
+  9 m/s) et perd 4 % de santé par seconde ; le pont reste hors de la zone.
+- `Hazards/Stunt Ramp` et `Hazards/Stunt Ramp Launch Pad` : une rampe en coin
+  face au pont, côté est, et un `CarLaunchPad` à son sommet qui ajoute 5 m/s
+  vers le haut et 8 m/s vers l'avant.

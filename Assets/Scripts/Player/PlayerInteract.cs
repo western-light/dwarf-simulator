@@ -15,6 +15,8 @@ namespace DwarfSimulator.Player
 
         private InputAction _interact;
         private InputAction _leave;
+        private InputAction _horn;
+        private InputAction _headlights;
         private InputAction _previous;
         private InputAction _next;
         private Player _player;
@@ -45,6 +47,8 @@ namespace DwarfSimulator.Player
             _leave = InputSystem.actions?.FindAction("Jump");
             _previous = InputSystem.actions?.FindAction("Previous");
             _next = InputSystem.actions?.FindAction("Next");
+            _horn = InputSystem.actions?.FindAction("Horn");
+            _headlights = InputSystem.actions?.FindAction("Headlights");
             if (_interact == null)
             {
                 Debug.LogError("The Interact input action could not be found.", this);
@@ -181,7 +185,7 @@ namespace DwarfSimulator.Player
             {
                 int seatedChoice = target != null ? target.DefaultChoice(_player) : -1;
                 string seatedAction = seatedChoice >= 0 ? target.ChoiceName(seatedChoice, _player) : "aucune place disponible";
-                return $"{_player.SeatDescription} | {Binding(_leave)} : sortir\n{interact} : {seatedAction} | maintenir : choix ({navigation})";
+                return $"{_player.SeatDescription} | {Binding(_leave)} : sortir\n{interact} : {seatedAction} | maintenir : choix ({navigation})\n{Binding(_horn)} : klaxon (maintenir) | {Binding(_headlights)} : phares";
             }
             if (target == null)
                 return "";
