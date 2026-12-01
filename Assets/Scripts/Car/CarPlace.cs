@@ -188,7 +188,11 @@ namespace DwarfSimulator.Car
 
             _recovering = false;
             _awaitingRecovery = false;
-            _journeyStartSaved = false;
+            _journeyStart = transform.position;
+            _journeyRotation = Quaternion.Euler(0, transform.eulerAngles.y, 0);
+            _journeyStartSaved = true;
+            _lastJourneyDriver = null;
+            _recoveryCheckpoint = null;
             _seats.onChanged += OnAssignmentsChanged;
             OnAssignmentsChanged(_seats.value);
         }
@@ -444,7 +448,13 @@ namespace DwarfSimulator.Car
             if (newPlayer != null)
             {
                 string description = seat == top ? "Steering" : seat == bottom ? "Pedals" : "Passenger";
-                newPlayer.SitIn(seat, GetComponent<Interactable>(), description);
+                newPlayer.SitIn(seat, _interactable, description);
+                if (isServer)
+                {
+                    if (seat == top || !_lastJourneyDriver)
+                        _lastJourneyDriver = newPlayer;
+                    newPlayer.RememberJourneyVehicle(_interactable);
+                }
                 if (seat == top)
                     newPlayer.SetLimbTargets(_cockpit.LeftGrip, _cockpit.RightGrip, null, null);
                 else if (seat == bottom)

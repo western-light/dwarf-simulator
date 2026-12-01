@@ -15,6 +15,7 @@ namespace DwarfSimulator.Player
         private bool _journeyTransition, _journeyCovered;
         private int _journeyTicket;
         private float _spawnProtection;
+        private Interactable _lastJourneyVehicle;
         public int LastCheckpoint => _lastCheckpoint.value;
         public bool JourneyTransition => _journeyTransition;
         public bool JourneyCovered => _journeyCovered;
@@ -93,20 +94,37 @@ namespace DwarfSimulator.Player
             var camp = CampfireCheckpoint.Find(LastCheckpoint);
             int index = owner.HasValue ? (int)(owner.Value.id % 8) : 0;
             Vector3 position = camp ? camp.RespawnPosition(index, false) : _initialSpawn;
+            if (camp)
+                EnsureCheckpointVehicle(camp);
             TeleportJourneyRpc(position, camp ? camp.RespawnRotation(index, false, _initialRotation) : _initialRotation);
             FinishJourneyTransition();
         }
 
-        public Vector3 JourneyReturnPosition(bool vehicle, int index = 0)
+        public void RememberJourneyVehicle(Interactable vehicle)
         {
-            var camp = CampfireCheckpoint.Find(LastCheckpoint);
-            return camp ? camp.RespawnPosition(index, vehicle) : _initialSpawn + Vector3.up;
+            if (isServer)
+                _lastJourneyVehicle = vehicle;
         }
 
-        public Quaternion JourneyReturnRotation(bool vehicle, Quaternion fallback)
+        private void EnsureCheckpointVehicle(CampfireCheckpoint checkpoint)
         {
-            var camp = CampfireCheckpoint.Find(LastCheckpoint);
-            return camp ? camp.RespawnRotation(0, vehicle, fallback) : fallback;
+            if (_lastJourneyVehicle && _lastJourneyVehicle.gameObject.scene == checkpoint.gameObject.scene &&
+                _lastJourneyVehicle.TryGetComponent<IJourneyVehicle>(out var previous) && previous.TryRecoverToCheckpoint(checkpoint))
+                return;
+
+            var available = FindObjectsByType<Interactable>();
+            foreach (var item in available)
+                if (item.gameObject.scene == checkpoint.gameObject.scene &&
+                    item.TryGetComponent<IJourneyVehicle>(out var vehicle) && vehicle.IsAvailableAtCheckpoint(checkpoint))
+                    return;
+
+            // When the previous vehicle still has living occupants, offer a spare.
+            System.Array.Sort(available, (a, b) => (a.transform.position - checkpoint.transform.position).sqrMagnitude
+                .CompareTo((b.transform.position - checkpoint.transform.position).sqrMagnitude));
+            foreach (var item in available)
+                if (item.gameObject.scene == checkpoint.gameObject.scene &&
+                    item.TryGetComponent<IJourneyVehicle>(out var vehicle) && vehicle.TryRecoverToCheckpoint(checkpoint))
+                    return;
         }
 
         public void PrepareJourneyTransition()

@@ -22,7 +22,6 @@ namespace DwarfSimulator.Car
         private void UpdateJourneyState()
         {
             if (!isSpawned) return;
-            if (!_journeyStartSaved) { _journeyStart = transform.position; _journeyRotation = Quaternion.Euler(0, transform.eulerAngles.y, 0); _journeyStartSaved = true; }
             if (isServer && transform.position.y < -30) RecoverJourney();
             if (Time.unscaledTime < _nextVisionSend) return;
             var driver = _occupants[SeatAssignments.TopSeat];

@@ -52,8 +52,10 @@ namespace DwarfSimulator.LowPolyWorld
         public int seed = 1337;
         [Tooltip("Limite de generation par parcelle. Les details affiches sont geres separement par distance et par zones visibles.")]
         [Range(1, 250000)] public int maximumPlants = 150000;
-        [Min(5f)] public float cornDetailDistance = 32f;
-        [Min(10f)] public float cornViewDistance = 400f;
+        [Tooltip("Distance en mètres à laquelle les plants conservent leur maillage détaillé.")]
+        [Min(5f)] public float cornDetailDistance = 48f;
+        [Tooltip("Distance maximale d’affichage des plants, en mètres.")]
+        [Min(10f)] public float cornViewDistance = 380f;
 
         [HideInInspector] public string generatedSoilGuid;
         [HideInInspector] public string generatedCornGuid;

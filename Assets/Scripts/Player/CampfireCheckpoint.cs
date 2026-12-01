@@ -11,6 +11,7 @@ namespace DwarfSimulator.Player
         [SerializeField] private bool alwaysLit;
         [SerializeField] private bool journeyFinish;
         [SerializeField] private Transform[] respawnPoints;
+        [Tooltip("Déplace et tourne ce repère pour choisir la position et le sens de la voiture.")]
         [SerializeField] private Transform vehicleRespawnPoint;
         private ParticleSystem[] _flames;
         private Light[] _lights;
@@ -23,6 +24,61 @@ namespace DwarfSimulator.Player
         public bool IsLobby => alwaysLit || gameObject.scene.name == "MenuScene";
         public bool Lit => _lit;
         public bool IsJourneyFinish => journeyFinish;
+        public Transform VehicleRespawnPoint => vehicleRespawnPoint;
+
+        public bool IsInVehicleParking(Vector3 position)
+        {
+            Vector3 offset = position - (vehicleRespawnPoint ? vehicleRespawnPoint.position : transform.position);
+            return Mathf.Abs(offset.y) <= 4f && new Vector2(offset.x, offset.z).sqrMagnitude <= 16f * 16f;
+        }
+
+        public bool TryGetVehicleSpawn(Transform vehicle, Quaternion fallback, out Pose pose)
+        {
+            Vector3 position = RespawnPosition(0, true);
+            Quaternion rotation = RespawnRotation(0, true, fallback);
+            if (IsVehicleSpawnClear(position, rotation, vehicle))
+            {
+                pose = new Pose(position, rotation);
+                return true;
+            }
+
+            // Give independently recovered cars space if the authored bay is already occupied.
+            float baseY = position.y;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                float distance = attempt < 4 ? 4.5f : 8f;
+                Vector3 side = Quaternion.Euler(0, 90f * (attempt % 4), 0) * Vector3.forward;
+                Vector3 candidate = position + rotation * side * distance;
+                if (!Physics.Raycast(candidate + Vector3.up * 3f, Vector3.down, out var hit, 8f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
+                    hit.rigidbody || hit.normal.y < .8f || Mathf.Abs(baseY - hit.point.y) > 2.5f)
+                    continue;
+                candidate.y = hit.point.y + .5f;
+                if (IsVehicleSpawnClear(candidate, rotation, vehicle))
+                {
+                    pose = new Pose(candidate, rotation);
+                    return true;
+                }
+            }
+
+            pose = default;
+            return false;
+        }
+
+        private static bool IsVehicleSpawnClear(Vector3 position, Quaternion rotation, Transform vehicle)
+        {
+            var halfExtents = new Vector3(1.25f, .52f, 2.2f);
+            var overlaps = Physics.OverlapBox(position + Vector3.up * .74f, halfExtents, rotation,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            foreach (var collider in overlaps)
+            {
+                if (vehicle && collider.transform.IsChildOf(vehicle))
+                    continue;
+                if (!collider.isTrigger || collider.GetComponentInParent<JourneyHazard>())
+                    return false;
+            }
+            return true;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() => All.Clear();
@@ -122,7 +178,15 @@ namespace DwarfSimulator.Player
             Gizmos.color = new Color(1f, .65f, .2f, .7f);
             Gizmos.DrawWireSphere(transform.position, activationRadius);
             Gizmos.color = Color.cyan;
-            Gizmos.DrawWireCube(transform.position + Vector3.forward * 7 + Vector3.up, new Vector3(3, 2, 5));
+            Vector3 position = vehicleRespawnPoint ? vehicleRespawnPoint.position : transform.position + Vector3.forward * 7f;
+            Quaternion rotation = RespawnRotation(0, true, Quaternion.identity);
+            Matrix4x4 previous = Gizmos.matrix;
+            Gizmos.matrix = Matrix4x4.TRS(position, rotation, Vector3.one);
+            Gizmos.DrawWireCube(Vector3.up * .7f, new Vector3(2.5f, 1.4f, 4.4f));
+            Gizmos.DrawLine(Vector3.up * .7f, new Vector3(0, .7f, 3.2f));
+            Gizmos.DrawLine(new Vector3(0, .7f, 3.2f), new Vector3(.45f, .7f, 2.65f));
+            Gizmos.DrawLine(new Vector3(0, .7f, 3.2f), new Vector3(-.45f, .7f, 2.65f));
+            Gizmos.matrix = previous;
         }
     }
 }

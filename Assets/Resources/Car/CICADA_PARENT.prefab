@@ -253,7 +253,6 @@ GameObject:
   - component: {fileID: 5986645776245460276}
   - component: {fileID: 7150715453270439417}
   - component: {fileID: 7440290837568013673}
-  - component: {fileID: 3343812340950452435}
   - component: {fileID: 8578278737818306058}
   - component: {fileID: 7339636131366293908}
   - component: {fileID: 5346971055408869384}
@@ -277,9 +276,10 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 369.14, y: 9.23, z: 439.67}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
   m_ConstrainProportionsScale: 1
   m_Children:
+  - {fileID: 865981950363504111}
   - {fileID: 1341679232959745503}
   - {fileID: 2840798765872139219}
   - {fileID: 7873216080507721997}
@@ -350,28 +350,6 @@ Rigidbody:
   m_Interpolate: 1
   m_Constraints: 0
   m_CollisionDetection: 0
---- !u!64 &3343812340950452435
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5844391594909233614}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 1
-  m_CookingOptions: 30
-  m_Mesh: {fileID: 4300000, guid: d4728cf79224dc34d86ed621c62afa7c, type: 3}
 --- !u!114 &8578278737818306058
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -507,10 +485,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a014c23daebcfd518b6d0f4283d3b4b8, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.Controller.SimpleCarController
   _steerableWheels:
-  - {fileID: 2969472829911131913}
+  - {fileID: 6695601221423005988}
   - {fileID: 6817229945000110064}
   _maxSteerAngle: 30
   _maxTurnSpeed: 60
@@ -546,7 +524,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c6b6840a3740c3aa3a3058d2e2059b3d, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarDamageEffects
 --- !u!114 &7504083819541073668
 MonoBehaviour:
@@ -558,7 +536,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7ed9830a5a22c2ed68e83f434a699a08, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarHorn
 --- !u!114 &1522823299622045658
 MonoBehaviour:
@@ -570,7 +548,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 53bb9dd9481e66944a2a22ffcc09860f, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarHeadlights
   range: 35
   spotAngle: 65
@@ -607,6 +585,60 @@ Transform:
   m_Children: []
   m_Father: {fileID: 7873216080507721997}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6127289129220791604
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 865981950363504111}
+  - component: {fileID: 8417059212813806994}
+  m_Layer: 0
+  m_Name: Collider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &865981950363504111
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6127289129220791604}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 2.2, y: 2.2, z: 2.2}
+  m_ConstrainProportionsScale: 1
+  m_Children: []
+  m_Father: {fileID: 5986645776245460276}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &8417059212813806994
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6127289129220791604}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 4300000, guid: d4728cf79224dc34d86ed621c62afa7c, type: 3}
 --- !u!1 &7349683466919919440
 GameObject:
   m_ObjectHideFlags: 0
@@ -633,7 +665,7 @@ Transform:
   m_GameObject: {fileID: 7349683466919919440}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -1, z: 0, w: 0}
-  m_LocalPosition: {x: -1.8, y: 0.49, z: 2.82}
+  m_LocalPosition: {x: -1.8, y: 0.49, z: 2.771}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []

@@ -12,7 +12,7 @@ namespace DwarfSimulator.LowPolyWorld
         public Mesh nearMesh, farMesh;
         public Material material;
         public int seed;
-        public float variation = 0.16f, detailDistance = 32f, viewDistance = 400f, plantHeight = 2.5f;
+        public float variation = 0.16f, detailDistance = 48f, viewDistance = 380f, plantHeight = 2.5f;
         private const float PatchSize = 12f;
         private const int DistantStride = 4;
         private sealed class Patch

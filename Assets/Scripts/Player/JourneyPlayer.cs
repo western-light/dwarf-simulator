@@ -32,5 +32,7 @@ namespace DwarfSimulator.Player
     public interface IJourneyVehicle
     {
         void RecoverJourney();
+        bool IsAvailableAtCheckpoint(CampfireCheckpoint checkpoint);
+        bool TryRecoverToCheckpoint(CampfireCheckpoint checkpoint);
     }
 }
