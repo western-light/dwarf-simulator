@@ -96,3 +96,58 @@ Une fois assis, un appui court sur Interagir demande l'autre place, et Saut
 permet de sortir. Si l'autre place est occupée, l'interaction échange
 immédiatement les deux joueurs. Un joueur à pied ne peut pas prendre une place
 occupée. Le serveur arbitre les demandes simultanées.
+
+## Dégâts, éjection et dangers
+
+La voiture a une santé synchronisée (`CarPlace.Health`, de 0 à 1). Un choc dont
+la vitesse perpendiculaire dépasse 4 m/s l'endommage (`CarDamage.FromImpact`),
+sauf contre un joueur ou un objet léger (masse sous `damageIgnoredMass`).
+Plus la santé baisse, plus le couple (jusqu'à -85 %) et la vitesse max
+(jusqu'à -60 %) diminuent, en s'ajoutant aux bonus des améliorations. Une fumée
+apparaît sous 70 % de santé et s'épaissit, et un message prévient les occupants
+et les joueurs proches aux seuils 60 %, 30 % et 0 %.
+
+Pour réparer, un joueur à pied s'approche de la voiture, maintient Interagir et
+choisit « Reparer la voiture » : +15 % par action, avec un court délai. Il faut
+donc que quelqu'un descende pendant que les autres attendent.
+
+Un choc à plus de 11 m/s éjecte les passagers, un choc à plus de 16 m/s éjecte
+aussi le conducteur et le pédalier. Les gnomes éjectés quittent leur siège avec
+la vitesse de la voiture et passent en ragdoll (`Player.Eject`), puis se
+relèvent seuls. Le serveur arbitre le choc, chaque client applique l'éjection.
+
+Tous les seuils sont dans `CarDamage` ; les réglages d'inspecteur de `CarPlace`
+sont `damageIgnoredMass`, `damageCooldown`, `repairAmount` et `repairCooldown`.
+
+### Klaxon et phares
+
+Assis dans la voiture (n'importe quelle place), maintenez **H** (épaule droite
+à la manette) pour klaxonner et appuyez sur **L** (croix haut) pour allumer ou
+éteindre les phares. Ces touches sont rebindables dans Settings > Controls >
+Vehicle. Le klaxon est un son 3D synthétisé en code, entendu avec la distance ;
+il s'arrête si le joueur se lève ou après 8 secondes. Les phares sont deux
+projecteurs créés au-dessus des roues avant.
+
+### Obstacles et dangers
+
+Les composants de `Assets/Scripts/Car/Hazards` sont à poser dans la scène :
+
+- `CarHazardZone` : ajoutez-le à un objet avec un collider (il passe en trigger).
+  Il freine la voiture (`dragPerSecond`), peut limiter sa vitesse (`maxSpeed`) et
+  l'abîme (`damagePerSecond`). Pour une rivière, de la boue ou du sable.
+- `CarLaunchPad` : trigger qui ajoute `launchVelocity` (repère local) à la
+  voiture, avec un délai par voiture. À placer en haut d'une rampe.
+- `Sheep` : mouton géré par le serveur (il ajoute `NetworkTransform` et
+  `Rigidbody`). Il broute, se promène autour de son point de départ, fuit les
+  voitures en mouvement, le klaxon et les joueurs à pied, et il est projeté en
+  ragdoll quand une voiture le percute. Créez un prefab avec le modèle du pack
+  Goat/Sheep, ajoutez `Sheep` et un collider, déclarez-le dans
+  `NetworkPrefabs.asset` puis placez-en plusieurs pour former un troupeau.
+
+Les zones et les rampes n'ont pas besoin d'identité réseau : elles agissent
+uniquement sur le serveur, qui possède la physique de la voiture.
+
+Pour vérifier en multijoueur : provoquer un choc à vitesse moyenne et regarder la
+fumée chez les deux joueurs ; un choc violent doit éjecter un passager chez tous ;
+un joueur à pied répare la voiture ; le klaxon est entendu par l'autre joueur et
+disperse les moutons.

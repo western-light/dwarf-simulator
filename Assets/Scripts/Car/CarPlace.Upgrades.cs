@@ -79,6 +79,8 @@ namespace DwarfSimulator.Car
 
         public bool IsChoiceVisible(int choiceIndex, Player.Player player)
         {
+            if (choiceIndex == _repairChoice)
+                return IsRepairVisible(player);
             if (!IsUpgradeChoice(choiceIndex))
                 return true;
             if (TryGetUninstallSlot(choiceIndex, out CarUpgradeSlot slot))

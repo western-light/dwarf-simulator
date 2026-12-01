@@ -17,7 +17,7 @@ namespace DwarfSimulator.UI
         private static readonly (string Title, string[] Actions)[] ControlGroups =
         {
             ("On foot", new[] { "Move", "Look", "Sprint", "Jump", "Crouch", "Interact", "Attack", "ToggleView", "Previous", "Next" }),
-            ("Vehicle", new[] { "SteerLeft", "SteerRight", "Throttle", "Brake" }),
+            ("Vehicle", new[] { "SteerLeft", "SteerRight", "Throttle", "Brake", "Horn", "Headlights" }),
             ("Voice chat", new[] { "PushToTalk" })
         };
 

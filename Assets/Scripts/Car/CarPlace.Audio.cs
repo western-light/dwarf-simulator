@@ -55,11 +55,13 @@ namespace DwarfSimulator.Car
 
         internal void OnCarCollision(Collision collision)
         {
-            if (!isSpawned || !isServer || Time.unscaledTime < _nextCollisionSound || collision.contactCount == 0)
+            if (!isSpawned || !isServer || collision.contactCount == 0)
                 return;
             var contact = collision.GetContact(0);
             float speed = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
-            if (speed < 2.5f)
+            if (speed >= CarDamage.IgnoreBelowSpeed)
+                ApplyImpact(collision, speed);
+            if (Time.unscaledTime < _nextCollisionSound || speed < 2.5f)
                 return;
             _nextCollisionSound = Time.unscaledTime + 0.3f;
             PlayCarSound(GameSound.CarImpact, contact.point, Mathf.Clamp(speed / 14f, 0.3f, 1f));

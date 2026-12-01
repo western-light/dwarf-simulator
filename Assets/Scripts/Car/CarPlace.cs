@@ -160,6 +160,8 @@ namespace DwarfSimulator.Car
                 _cockpit = gameObject.AddComponent<CarCockpit>();
             _cockpit.Build(bottom);
             InitializeUpgrades();
+            InitializeDamage();
+            InitializeSignals();
             if (!TryGetComponent(out _soundEmitter))
                 _soundEmitter = gameObject.AddComponent<CarSoundEmitter>();
         }
@@ -177,6 +179,8 @@ namespace DwarfSimulator.Car
             _loadout.onChanged += OnLoadoutChanged;
             OnLoadoutChanged(_loadout.value);
             SpawnLoot();
+            SubscribeDamage();
+            SubscribeSignals();
 
             _seats.onChanged += OnAssignmentsChanged;
             OnAssignmentsChanged(_seats.value);
@@ -185,6 +189,8 @@ namespace DwarfSimulator.Car
         protected override void OnDespawned()
         {
             _soundEmitter.enabled = false;
+            UnsubscribeDamage();
+            UnsubscribeSignals();
             _loadout.onChanged -= OnLoadoutChanged;
             _seats.onChanged -= OnAssignmentsChanged;
             for (int seat = 0; seat < _occupants.Length; seat++)
@@ -208,6 +214,8 @@ namespace DwarfSimulator.Car
             if (isServer)
             {
                 RemoveDisconnectedPlayers();
+                TrackServerVelocity();
+                UpdateServerSignals();
                 visualSteer = _car.SteerInput;
                 visualThrottle = _driver.RemoteThrottle;
                 visualBrake = _driver.RemoteBrake;
@@ -231,6 +239,7 @@ namespace DwarfSimulator.Car
             for (int seat = SeatAssignments.FirstPassengerSeat; seat < SeatAssignments.SeatCount; seat++)
                 onPassenger |= IsLocalOccupant(seat);
             _interactable.SetGlowSuppressed(onTop || onBottom || onPassenger);
+            ReadSignalInput(onTop || onBottom || onPassenger);
             if (!onTop && !onBottom && !onPassenger)
                 return;
 
@@ -282,6 +291,8 @@ namespace DwarfSimulator.Car
         {
             if (!isSpawned)
                 return "interaction indisponible";
+            if (choiceIndex == _repairChoice)
+                return RepairUnavailableReason(player);
             if (IsUpgradeChoice(choiceIndex))
                 return UpgradeUnavailableReason(choiceIndex, player);
             if (choiceIndex < 0 || choiceIndex > 2)
@@ -303,6 +314,8 @@ namespace DwarfSimulator.Car
 
         public string ChoiceName(int choiceIndex, Player.Player player, string defaultName)
         {
+            if (choiceIndex == _repairChoice)
+                return RepairChoiceName(defaultName);
             if (IsUpgradeChoice(choiceIndex))
                 return UpgradeChoiceName(choiceIndex, player, defaultName);
             if (choiceIndex < 0 || choiceIndex > 1 || player == null || !player.owner.HasValue)
