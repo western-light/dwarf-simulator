@@ -60,12 +60,21 @@ namespace DwarfSimulator.Car
                 return;
             var contact = collision.GetContact(0);
             float speed = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
+            CrushPlayer(collision, speed);
             if (speed >= CarDamage.IgnoreBelowSpeed)
                 ApplyImpact(collision, speed);
             if (Time.unscaledTime < _nextCollisionSound || speed < 2.5f)
                 return;
             _nextCollisionSound = Time.unscaledTime + 0.3f;
             PlayCarSound(GameSound.CarImpact, contact.point, Mathf.Clamp(speed / 14f, 0.3f, 1f));
+        }
+
+        private void CrushPlayer(Collision collision, float impactSpeed)
+        {
+            Player.Player victim = collision.collider.GetComponentInParent<Player.Player>();
+            if (victim == null || victim.IsSeated || victim.IsDead || !Player.PlayerDeathRules.IsCrushing(impactSpeed))
+                return;
+            victim.Shatter(_lastFrameVelocity * 0.6f);
         }
 
         private void PlayCarSound(GameSound sound, Vector3 position, float strength = 1f)

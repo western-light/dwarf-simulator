@@ -137,6 +137,7 @@ namespace DwarfSimulator.Player
         private bool _wasGrounded = true;
         private bool _grounded = true;
         private bool _ragdolled;
+        private GnomeShards _shards;
         private Behaviour _groundRotator;
         private float _interactTime = -1f;
         private float _ragdollSafeTime;
@@ -155,6 +156,7 @@ namespace DwarfSimulator.Player
 
         public bool HasModel => _model != null;
         public bool IsRagdolled => _ragdolled;
+        public bool IsBroken => _shards != null;
         public float RagdollSlopeAngle => ragdollSlopeAngle;
         public Transform HeadBone => _head != null ? _head.T : null;
 
@@ -317,6 +319,30 @@ namespace DwarfSimulator.Player
 
         public void PlayInteract() => _interactTime = 0f;
 
+        public bool Shatter(Vector3 velocity, Vector3 origin, float burst)
+        {
+            if (_model == null || _shards != null)
+                return false;
+            _shards = new GnomeShards(_model, _head?.T, _lArm?.T, _rArm?.T, _lUpLeg?.T, _rUpLeg?.T);
+            _shards.Break(velocity, origin, burst);
+            SetRagdoll(false, false);
+            return true;
+        }
+
+        public void Restore()
+        {
+            if (_shards == null)
+                return;
+            _shards.Dispose();
+            _shards = null;
+        }
+
+        private void OnDestroy()
+        {
+            _shards?.Dispose();
+            _shards = null;
+        }
+
         public void SetLimbTargets(Transform leftHand, Transform rightHand, Transform leftFoot, Transform rightFoot)
         {
             AssignLimb(_lHandIk, leftHand);
@@ -348,6 +374,9 @@ namespace DwarfSimulator.Player
                 Apply(seatedPose);
                 return;
             }
+
+            if (_shards != null)
+                return;
 
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             Track(dt);
@@ -852,7 +881,7 @@ namespace DwarfSimulator.Player
             });
         }
 
-        public void SetRagdoll(bool active)
+        public void SetRagdoll(bool active, bool blendRecovery = true)
         {
             if (_ragdolled == active || _ragdollParts.Count == 0)
                 return;
@@ -895,7 +924,8 @@ namespace DwarfSimulator.Player
             }
 
             _recoveryElapsed = 0f;
-            _recovering = ragdollRecoveryBlendDuration > 0f && (_player == null || !_player.IsSeated);
+            _recovering = blendRecovery && ragdollRecoveryBlendDuration > 0f &&
+                          (_player == null || !_player.IsSeated);
 
             _recoveryLocalPositions.Clear();
             _recoveryLocalRotations.Clear();

@@ -71,7 +71,7 @@ namespace DwarfSimulator.Player
             if (!_player.isOwner)
                 return;
 
-            if (_player.IsSeated || _interactionFrozen)
+            if (_player.IsSeated || _interactionFrozen || _player.IsDead)
             {
                 _jumpRequested = false;
                 _slideMomentum = false;
@@ -89,6 +89,12 @@ namespace DwarfSimulator.Player
         {
             if (!_player.isOwner)
                 return;
+
+            if (_player.IsDead)
+            {
+                _jumpRequested = false;
+                return;
+            }
 
             if (_player.IsSeated || _interactionFrozen)
             {

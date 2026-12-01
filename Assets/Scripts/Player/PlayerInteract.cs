@@ -48,7 +48,7 @@ namespace DwarfSimulator.Player
 
         private void LateUpdate()
         {
-            if (!_player.isOwner)
+            if (!_player.isOwner || _player.IsDead)
             {
                 if (_ownedLastFrame)
                 {

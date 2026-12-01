@@ -76,7 +76,7 @@ namespace DwarfSimulator.Player
         [ServerRpc] private void RequestDeathRpc() => KillServer();
         private void KillServer()
         {
-            if (_journeyTransition || Time.unscaledTime < _spawnProtection) return;
+            if (_dead || _journeyTransition || Time.unscaledTime < _spawnProtection) return;
             if (IsSeated && SeatInteractable && SeatInteractable.TryGetComponent<IJourneyVehicle>(out var vehicle))
             { vehicle.RecoverJourney(); return; }
             PrepareJourneyTransition();
@@ -134,6 +134,7 @@ namespace DwarfSimulator.Player
         [ObserversRpc(runLocally: true)]
         private void TeleportJourneyRpc(Vector3 position, Quaternion rotation)
         {
+            Revive();
             _rigidbody.linearVelocity = Vector3.zero;
             _rigidbody.angularVelocity = Vector3.zero;
             transform.SetPositionAndRotation(position, rotation);
