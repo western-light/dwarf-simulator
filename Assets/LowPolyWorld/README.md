@@ -62,7 +62,7 @@ Désactiver `Live Sync` pour travailler uniquement par régénération manuelle.
 
 ## Arbres peints
 
-La liste des arbres reste dans le Terrain Unity. Quand le rendu source est masque, la conversion instancie les prefabs dans `LP Trees` avec leurs colliders, leurs positions horizontales, leurs rotations et leurs tailles. Le pied de chaque arbre suit la facette sous lui. Après la sculpture, les arbres générés sont recalés à la fin du coup de pinceau. Les ajouts/suppressions d'arbres se font sur le Terrain source et sont repris lors de la prochaine génération manuelle.
+La liste des arbres reste dans le Terrain Unity. Quand le rendu source est masque, la conversion instancie les prefabs dans `LP Trees` avec leurs colliders, leurs positions horizontales, leurs rotations et leurs tailles. Le pied de chaque arbre suit la facette sous lui. Après la sculpture, les arbres générés sont recalés à la fin du coup de pinceau. Les ajouts et suppressions au pinceau Arbres du Terrain source sont repris automatiquement apres le geste, sans regenerer le terrain ni les champs. Les prefabs inchanges sont reutilises. Depuis le mesh low-poly, le bouton **Selectionner le Terrain pour planter des arbres** ouvre la source et conserve son collider pour le pinceau Unity.
 
 ## Champs au contour libre
 

@@ -20,9 +20,12 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             internal int dataRevision;
             internal uint textureRevision;
             internal string settings;
+            internal int treeCount, treePrototypes;
+            internal bool showTrees;
         }
         private static readonly Dictionary<LowPolyTerrainMesh, Change> Pending = new Dictionary<LowPolyTerrainMesh, Change>();
         private static readonly Dictionary<LowPolyTerrainMesh, double> Trees = new Dictionary<LowPolyTerrainMesh, double>();
+        private static readonly HashSet<LowPolyTerrainMesh> TreeChanges = new HashSet<LowPolyTerrainMesh>();
         private static readonly Dictionary<LowPolyTerrainMesh, Snapshot> Known = new Dictionary<LowPolyTerrainMesh, Snapshot>();
         private static readonly Dictionary<LowPolyTerrainMesh, (string Text, bool Error)> Messages =
             new Dictionary<LowPolyTerrainMesh, (string, bool)>();
@@ -112,7 +115,11 @@ namespace DwarfSimulator.LowPolyWorld.Editor
         private static void QueueAll()
         {
             if (updating || EditorApplication.isPlayingOrWillChangePlaymode) return;
-            foreach (LowPolyTerrainMesh target in Resources.FindObjectsOfTypeAll<LowPolyTerrainMesh>()) Queue(target);
+            foreach (LowPolyTerrainMesh target in Resources.FindObjectsOfTypeAll<LowPolyTerrainMesh>())
+            {
+                Queue(target);
+                if (CanSync(target)) TreeChanges.Add(target);
+            }
         }
         private static void OnHeightChanged(Terrain terrain, RectInt region, bool synced) =>
             QueueTerrain(terrain, (synced ? Sync.None : Sync.Height) | Sync.Geometry, region);
@@ -176,6 +183,15 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                     Trees.Remove(item.Key);
                     if (CanSync(item.Key)) LowPolyTerrainTrees.Refit(item.Key);
                 }
+                foreach (LowPolyTerrainMesh target in new List<LowPolyTerrainMesh>(TreeChanges))
+                {
+                    if (target != null && ShouldDeferDependents(target.sourceTerrain)) continue;
+                    TreeChanges.Remove(target);
+                    if (!CanSync(target)) continue;
+                    LowPolyTerrainTrees.Sync(target);
+                    AcceptSnapshot(target);
+                    SceneView.RepaintAll();
+                }
             }
             finally { updating = false; }
             if (work.Count > 0) SceneView.RepaintAll();
@@ -187,8 +203,18 @@ namespace DwarfSimulator.LowPolyWorld.Editor
             size = target.sourceTerrain.terrainData.size, data = target.sourceTerrain.terrainData,
             dataRevision = EditorUtility.GetDirtyCount(target.sourceTerrain.terrainData),
             textureRevision = target.sourceTerrain.terrainData.heightmapTexture.updateCount,
-            settings = EditorJsonUtility.ToJson(target)
+            settings = EditorJsonUtility.ToJson(target),
+            treeCount = target.sourceTerrain.terrainData.treeInstanceCount,
+            treePrototypes = TreePrototypeHash(target.sourceTerrain.terrainData),
+            showTrees = target.sourceTerrain.drawTreesAndFoliage
         };
+        private static int TreePrototypeHash(TerrainData data)
+        {
+            int hash = 17;
+            foreach (TreePrototype prototype in data.treePrototypes)
+                hash = unchecked(hash * 31 + (prototype.prefab != null ? prototype.prefab.GetHashCode() : 0));
+            return hash;
+        }
         internal static void AcceptSnapshot(LowPolyTerrainMesh target)
         {
             if (target != null && target.sourceTerrain != null && target.sourceTerrain.terrainData != null)
@@ -221,6 +247,13 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                     LowPolyTerrainTrees.Refit(target);
                     changed.Add(data);
                 }
+                foreach (LowPolyTerrainMesh target in new List<LowPolyTerrainMesh>(TreeChanges))
+                {
+                    if (!CanSync(target)) continue;
+                    LowPolyTerrainTrees.Sync(target);
+                    AcceptSnapshot(target);
+                }
+                TreeChanges.Clear();
             }
             finally { updating = previous; }
             return changed;
@@ -242,19 +275,31 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                 if (!Known.TryGetValue(target, out Snapshot previous) || state.meshTransform != previous.meshTransform ||
                     state.origin != previous.origin || state.size != previous.size || state.data != previous.data || state.settings != previous.settings)
                     Queue(target);
+                else if (state.treeCount != previous.treeCount || state.treePrototypes != previous.treePrototypes || state.showTrees != previous.showTrees)
+                {
+                    if (CanSync(target)) TreeChanges.Add(target);
+                }
                 else if (state.dataRevision != previous.dataRevision || state.textureRevision != previous.textureRevision)
                 {
                     // A callback already supplied its brush rectangle. Do not turn that local
                     // edit into a full rebuild just because the Terrain was marked dirty too.
-                    if (!Pending.ContainsKey(target) && !LowPolyTerrainPreview.HasPending(target.sourceTerrain)) Queue(target);
+                    if (!Pending.ContainsKey(target) && !LowPolyTerrainPreview.HasPending(target.sourceTerrain))
+                    {
+                        if (state.textureRevision == previous.textureRevision && LowPolyTerrainTrees.HasChanges(target))
+                        {
+                            if (CanSync(target)) TreeChanges.Add(target);
+                        }
+                        else Queue(target);
+                    }
                 }
                 Known[target] = state;
             }
             foreach (LowPolyTerrainMesh target in new List<LowPolyTerrainMesh>(Known.Keys))
                 if (!alive.Contains(target))
                 {
-                    Known.Remove(target); Pending.Remove(target); Trees.Remove(target); Messages.Remove(target);
+                    Known.Remove(target); Pending.Remove(target); Trees.Remove(target); TreeChanges.Remove(target); Messages.Remove(target);
                     LowPolyTerrainPreview.Release(target);
+                    LowPolyTerrainTrees.Forget(target);
                 }
         }
 

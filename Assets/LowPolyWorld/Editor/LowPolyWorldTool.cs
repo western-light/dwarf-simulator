@@ -382,6 +382,16 @@ namespace DwarfSimulator.LowPolyWorld.Editor
                     SceneView.RepaintAll();
                 }
             }
+            if (GUILayout.Button("Selectionner le Terrain pour planter des arbres"))
+            {
+                if (terrainMesh.sourceTerrain != null)
+                {
+                    LowPolyTerrainTrees.SetPreview(terrainMesh, false, editingSource: true);
+                    Selection.activeGameObject = terrainMesh.sourceTerrain.gameObject;
+                    SceneView.RepaintAll();
+                }
+            }
+            EditorGUILayout.HelpBox("Utilise l'onglet Arbres du Terrain Unity. Les ajouts et suppressions sont repris automatiquement sur le low-poly.", MessageType.Info);
             if (GUILayout.Button("Afficher et selectionner le Terrain source"))
             {
                 if (terrainMesh.sourceTerrain != null)

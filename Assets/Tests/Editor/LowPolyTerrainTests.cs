@@ -574,6 +574,52 @@ namespace DwarfSimulator.Tests
             finally { sync.GetMethod("EndGesture", flags).Invoke(null, null); }
         }
 
+        [UnityTest]
+        public IEnumerator TreeBrushAddsAndRemovesPrefabsWithoutRebuildingTheTerrain()
+        {
+            GameObject prototype = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            string path = "Assets/TreeBrushTest_" + Guid.NewGuid().ToString("N") + ".prefab";
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(prototype, path);
+            Object.DestroyImmediate(prototype);
+            meshes.Add(path);
+            data.treePrototypes = new[] { new TreePrototype { prefab = prefab } };
+            source.drawTreesAndFoliage = true;
+            Set("useGeneratedMeshCollider", true);
+            Build();
+            FindType("Editor.LowPolyTerrainTrees").GetMethod("SetPreview", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, new object[] { target, false, true });
+            Assert.IsTrue(source.GetComponent<TerrainCollider>().enabled);
+            Assert.IsFalse(target.GetComponent<MeshCollider>().enabled);
+            int revision = EditorUtility.GetDirtyCount(Mesh);
+            TreeInstance Tree(float x) => new TreeInstance { position = new Vector3(x, 0, 0.5f),
+                prototypeIndex = 0, widthScale = 1, heightScale = 1, color = Color.white, lightmapColor = Color.white };
+            GameObject Root() => (GameObject)target.GetType().GetField("generatedTrees").GetValue(target);
+            data.SetTreeInstances(new[] { Tree(0.25f), Tree(0.5f) }, false);
+            EditorUtility.SetDirty(data);
+            yield return WaitFor(() => Root() != null && Root().transform.childCount == 2);
+            GameObject root = Root();
+            GameObject first = root.transform.GetChild(0).gameObject;
+            GameObject second = root.transform.GetChild(1).gameObject;
+            data.SetTreeInstances(new[] { Tree(0.25f), Tree(0.5f), Tree(0.75f) }, false);
+            EditorUtility.SetDirty(data);
+            yield return WaitFor(() => Root().transform.childCount == 3);
+            Assert.AreSame(root, Root());
+            Assert.AreSame(first, root.transform.GetChild(0).gameObject);
+            Assert.AreSame(second, root.transform.GetChild(1).gameObject);
+            data.SetTreeInstances(new[] { Tree(0.5f), Tree(0.75f) }, false);
+            EditorUtility.SetDirty(data);
+            yield return WaitFor(() => Root().transform.childCount == 2);
+            Assert.AreSame(second, root.transform.GetChild(0).gameObject);
+            Assert.IsTrue(first == null);
+            data.SetTreeInstances(new[] { Tree(0.5f), Tree(0.85f) }, false);
+            EditorUtility.SetDirty(data);
+            yield return WaitFor(() => Mathf.Abs(root.transform.GetChild(1).position.x - source.transform.position.x - data.size.x * 0.85f) < 0.01f);
+            Assert.AreSame(second, root.transform.GetChild(0).gameObject);
+            Assert.AreEqual(revision, EditorUtility.GetDirtyCount(Mesh), "Tree painting must not rebuild the terrain or its dependent fields.");
+            Assert.IsTrue(source.GetComponent<TerrainCollider>().enabled);
+            Assert.AreEqual(0f, source.treeDistance, "Native trees must stay hidden while the fitted prefabs are displayed.");
+        }
+
         private Component CreateRoad()
         {
             var go = new GameObject("LowPoly road test");
