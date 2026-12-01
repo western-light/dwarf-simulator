@@ -58,12 +58,15 @@ namespace DwarfSimulator.Player
                 if (!player._visitedCamps.Contains(key)) player._visitedCamps.Add(key);
                 player._lastCheckpoint.value = key;
             }
-            CheckpointActivatedRpc(camp.DisplayName, camp.IsJourneyFinish);
+            CheckpointActivatedRpc(camp.DisplayName, camp.IsJourneyFinish, key);
         }
 
         [ObserversRpc]
-        private void CheckpointActivatedRpc(string checkpointName, bool finish)
+        private void CheckpointActivatedRpc(string checkpointName, bool finish, int key)
         {
+            if (finish && TryGetLocal(out var local) && local && local.isSpawned &&
+                JourneyCinematic.BeginFinale(local, CampfireCheckpoint.Find(key)))
+                return;
             string message = finish
                 ? "Journey complete!\nYour crew reached " + checkpointName
                 : checkpointName + " lit\nRespawn point saved for the crew";

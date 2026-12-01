@@ -50,8 +50,11 @@ namespace DwarfSimulator.Lobby
                     if (Player.Player.TryGetLocal(out var player) && player.isOwner && Camera.main &&
                         player.TryGetComponent<Player.CameraSync>(out var camera) && camera.IsFollowingPlayer)
                     {
+                        var intro = Player.JourneyCinematic.BeginIntro(player, camera);
                         screen.Dismiss();
                         while (this && screen && !_session.isExiting)
+                            await Awaitable.NextFrameAsync();
+                        while (this && intro && !_session.isExiting)
                             await Awaitable.NextFrameAsync();
                         if (this && !_session.isExiting && camera)
                             camera.TryCaptureCursor();

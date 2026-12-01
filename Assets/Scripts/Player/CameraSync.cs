@@ -27,6 +27,7 @@ namespace DwarfSimulator.Player
         private CinemachinePanTilt.ReferenceFrames _panTiltFrameBeforeLock;
 
         public bool IsFollowingPlayer => _initialized;
+        public Vector3 EyePosition => cameraPos ? cameraPos.position : transform.position + Vector3.up * 1.6f;
 
         private void Update()
         {
