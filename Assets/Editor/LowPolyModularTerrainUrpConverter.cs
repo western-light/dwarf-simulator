@@ -14,7 +14,7 @@ namespace DwarfSimulator.Editor
         private const string PackRoot = "Assets/Packages/Low Poly Modular Terrain Pack";
         private const string UrpLitShaderName = "Universal Render Pipeline/Lit";
 
-        [MenuItem("Tools/Dwarf Simulator/Convert Low Poly Modular Terrain Pack to URP")]
+        [MenuItem("Tools/A Gnome Story/Convert Low Poly Modular Terrain Pack to URP")]
         public static void ConvertMaterials()
         {
             Shader urpLit = Shader.Find(UrpLitShaderName);

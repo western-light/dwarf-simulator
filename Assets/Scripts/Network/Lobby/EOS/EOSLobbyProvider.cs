@@ -20,7 +20,7 @@ namespace DwarfSimulator.Lobby.EOS
         [SerializeField] private int _maxPlayers = 4;
 
         [Tooltip("Searches only see lobbies with the same bucket. Change it to keep builds or game modes apart.")]
-        [SerializeField] private string _bucketId = "dwarf-simulator";
+        [SerializeField] private string _bucketId = "gnome-story";
 
         [Tooltip("Upper bound on lobbies returned by one search (EOS allows up to 200).")]
         [SerializeField, Range(1, LobbyInterface.MAX_SEARCH_RESULTS)] private int _maxSearchResults = 50;

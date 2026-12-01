@@ -7,7 +7,7 @@ namespace DwarfSimulator.Audio
 
     public static class AudioPreferences
     {
-        private const string Prefix = "Dwarf.Settings.";
+        private const string Prefix = "GnomeStory.Settings.";
         public static event Action Changed;
         public static float MusicVolume => PlayerPrefs.GetFloat(Prefix + "MusicVolume", 0.65f);
         public static float EffectsVolume => PlayerPrefs.GetFloat(Prefix + "EffectsVolume", 0.85f);

@@ -1,4 +1,4 @@
-Shader "DwarfSimulator/CinematicSpark"
+Shader "GnomeStory/CinematicSpark"
 {
     Properties
     {

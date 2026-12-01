@@ -1,4 +1,4 @@
-Shader "DwarfSimulator/InteractableGlow"
+Shader "GnomeStory/InteractableGlow"
 {
     Properties
     {

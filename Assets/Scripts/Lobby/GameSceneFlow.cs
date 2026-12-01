@@ -60,7 +60,7 @@ namespace DwarfSimulator.Lobby
                             camera.TryCaptureCursor();
                         return;
                     }
-                    screen.SetStatus("Waiting for your dwarf...");
+                    screen.SetStatus("Waiting for your gnome...");
                 }
 
                 if (Time.realtimeSinceStartupAsDouble >= deadline)

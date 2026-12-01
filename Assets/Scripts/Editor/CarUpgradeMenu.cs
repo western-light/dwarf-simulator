@@ -17,7 +17,7 @@ namespace DwarfSimulator.Car.Editor
             public CarUpgradeStats Stats;
         }
 
-        [MenuItem("DwarfSimulator/Upgrades/Create Default Definitions")]
+        [MenuItem("GnomeStory/Upgrades/Create Default Definitions")]
         public static void CreateDefaults()
         {
             Directory.CreateDirectory(Folder);
@@ -79,7 +79,7 @@ namespace DwarfSimulator.Car.Editor
             AssetDatabase.Refresh();
         }
 
-        [MenuItem("DwarfSimulator/Upgrades/Create Loot Item")]
+        [MenuItem("GnomeStory/Upgrades/Create Loot Item")]
         public static void CreateLoot()
         {
             GameObject loot = ObjectFactory.CreateGameObject("Loot", typeof(LootItem));
@@ -96,7 +96,7 @@ namespace DwarfSimulator.Car.Editor
             Selection.activeGameObject = loot;
         }
 
-        [MenuItem("DwarfSimulator/Upgrades/Create Loot Spawn Point")]
+        [MenuItem("GnomeStory/Upgrades/Create Loot Spawn Point")]
         public static void CreateSpawnPoint()
         {
             GameObject point = ObjectFactory.CreateGameObject("LootSpawnPoint", typeof(LootSpawnPoint));

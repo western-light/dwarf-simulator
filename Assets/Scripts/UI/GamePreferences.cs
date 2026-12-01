@@ -6,7 +6,7 @@ namespace DwarfSimulator.UI
 {
     public static class GamePreferences
     {
-        private const string Prefix = "Dwarf.Settings.";
+        private const string Prefix = "GnomeStory.Settings.";
         public static event Action VoiceChanged;
 
         public static float MasterVolume => PlayerPrefs.GetFloat(Prefix + "Master", 1f);

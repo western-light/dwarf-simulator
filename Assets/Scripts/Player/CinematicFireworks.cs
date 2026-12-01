@@ -58,7 +58,7 @@ namespace DwarfSimulator.Player
         {
             _origin = origin;
             _viewer = followCamera;
-            Shader shader = Shader.Find("DwarfSimulator/CinematicSpark") ?? Shader.Find("Sprites/Default");
+            Shader shader = Shader.Find("GnomeStory/CinematicSpark") ?? Shader.Find("Sprites/Default");
             Material glow = Additive(shader, GlowTexture(), 1.5f);
             Material spark = Additive(shader, SparkTexture(), 2.6f);
             Material ring = Additive(shader, RingTexture(), 2.4f);

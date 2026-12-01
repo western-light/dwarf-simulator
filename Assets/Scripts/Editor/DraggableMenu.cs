@@ -6,7 +6,7 @@ namespace DwarfSimulator.Player.Editor
 {
     public static class DraggableMenu
     {
-        private const string MenuPath = "DwarfSimulator/Interaction/Make Selection Draggable";
+        private const string MenuPath = "GnomeStory/Interaction/Make Selection Draggable";
 
         [MenuItem(MenuPath)]
         public static void MakeDraggable()

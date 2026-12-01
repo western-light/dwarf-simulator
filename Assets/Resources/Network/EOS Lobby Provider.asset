@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: EOS Lobby Provider
   m_EditorClassIdentifier: DwarfSimulator.Lobby.EOS::DwarfSimulator.Lobby.EOS.EOSLobbyProvider
   _maxPlayers: 4
-  _bucketId: dwarf-simulator
+  _bucketId: gnome-story
   _maxSearchResults: 50

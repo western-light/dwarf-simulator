@@ -258,11 +258,10 @@
       }
     },
     "dev.purrnet.eostransport": {
-      "version": "https://github.com/PurrNet/PurrNetEOSTransport.git?path=/Assets/EOSTransport#v1.0.0",
+      "version": "file:dev.purrnet.eostransport",
       "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "9a4d27aa9de7182cb4e7f27d390b1915e8bab3bd"
+      "source": "embedded",
+      "dependencies": {}
     },
     "dev.purrnet.purrlobby": {
       "version": "file:dev.purrnet.purrlobby",

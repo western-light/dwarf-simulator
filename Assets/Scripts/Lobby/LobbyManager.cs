@@ -24,7 +24,7 @@ namespace DwarfSimulator.Lobby
         [SerializeField] private GameObject _joinMenuContent;
         [SerializeField] private GameObject _customiseMenuContent;
         [SerializeField] private TMP_InputField _codeField;
-        [SerializeField] private string _lobbyName = "Dwarf_Simulator";
+        [SerializeField] private string _lobbyName = "A_Gnome_Story";
         [SerializeField] private int _maxPlayer = 4;
         [SerializeField] private CinemachineSplineDolly _splineDolly;
         [SerializeField] private int _dollyDotSettings = 0;

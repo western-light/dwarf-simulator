@@ -85,7 +85,7 @@ namespace DwarfSimulator.UI
             var frame = MenuTheme.Rect("Portrait frame", contents);
             MenuTheme.Position(frame, 0f, 6f, 134f, 134f);
             MenuTheme.Draw(frame, theme.panel, new Color(0.24f, 0.13f, 0.075f));
-            var portrait = MenuTheme.Rect("Spinning dwarf", frame);
+            var portrait = MenuTheme.Rect("Spinning gnome", frame);
             portrait.sizeDelta = new Vector2(128f, 128f);
             _portrait = portrait.gameObject.AddComponent<RawImage>();
             _portrait.texture = theme.loadingDwarfHead;

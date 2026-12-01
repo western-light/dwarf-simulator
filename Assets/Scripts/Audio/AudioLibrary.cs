@@ -27,7 +27,7 @@ namespace DwarfSimulator.Audio
         public static float Pitch(ushort seed) => 0.94f + ((seed * 40503u + 17u) & 255u) / 255f * 0.12f;
     }
 
-    [CreateAssetMenu(menuName = "DwarfSimulator/Audio Library")]
+    [CreateAssetMenu(menuName = "GnomeStory/Audio Library")]
     public sealed class AudioLibrary : ScriptableObject
     {
         public AudioClip lobbyMusic;

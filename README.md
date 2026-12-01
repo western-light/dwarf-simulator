@@ -1,4 +1,4 @@
-# dwarf-simulator
+# A Gnome Story
 
 ## Chat vocal
 

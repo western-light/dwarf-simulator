@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: DefaultCompany
-  productName: dwarf-simulator
+  productName: A Gnome Story
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}
@@ -150,7 +150,8 @@ PlayerSettings:
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
   bundleVersion: 0.1.0
-  preloadedAssets: []
+  preloadedAssets:
+  - {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   metroInputSource: 0
   wsaTransparentSwapchain: 0
   xboxOneDisableKinectGpuReservation: 1
@@ -813,7 +814,7 @@ PlayerSettings:
     QNX: DOTWEEN;DOTWEENPRO
     Standalone: DOTWEEN;DOTWEENPRO;OPTIMIZERS_DOTS_IMPORTED
     VisionOS: DOTWEEN;DOTWEENPRO
-    WebGL: DOTWEEN;DOTWEENPRO
+    WebGL: DOTWEEN;DOTWEENPRO;OPTIMIZERS_DOTS_IMPORTED
     Windows Store Apps: DOTWEEN;DOTWEENPRO
     XboxOne: DOTWEEN;DOTWEENPRO
     iPhone: DOTWEEN;DOTWEENPRO
@@ -840,14 +841,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: dwarf-simulator
+  metroPackageName: GnomeStory
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: dwarf-simulator
+  metroApplicationDescription: A Gnome Story
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

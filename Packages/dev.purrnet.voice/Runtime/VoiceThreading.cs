@@ -121,18 +121,14 @@ namespace PurrNet.Voice
         /// Queues work to the dedicated worker thread. Returns immediately without blocking the caller.
         /// On WebGL, runs synchronously on the calling thread.
         /// </summary>
-#pragma warning disable CS0162 // Unreachable code detected
         public static void QueueWork(Action action)
         {
-            if (!MultithreadingSupported)
-            {
-                action();
-                return;
-            }
-
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
             _workQueue.Enqueue(action);
             _workReady.Set();
+#else
+            action();
+#endif
         }
-#pragma warning restore CS0162 // Unreachable code detected
     }
 }

@@ -5,7 +5,7 @@ namespace DwarfSimulator.Car
 {
     public enum TireTread { Road, OffRoad, Snow }
 
-    [CreateAssetMenu(menuName = "DwarfSimulator/Car Upgrade", fileName = "CarUpgrade")]
+    [CreateAssetMenu(menuName = "GnomeStory/Car Upgrade", fileName = "CarUpgrade")]
     public class CarUpgradeDefinition : ScriptableObject
     {
         [SerializeField] private string displayName;

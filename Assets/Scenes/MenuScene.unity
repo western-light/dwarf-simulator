@@ -176,9 +176,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Dwarf
-
-    Simulator'
+  m_text: A Gnome Story
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 015573da50ed04390be9f20287a541d6, type: 2}
   m_sharedMaterial: {fileID: -2237749729835323621, guid: 015573da50ed04390be9f20287a541d6, type: 2}
@@ -3575,7 +3573,7 @@ MonoBehaviour:
   _joinMenuContent: {fileID: 1294058120}
   _customiseMenuContent: {fileID: 508592287}
   _codeField: {fileID: 69665786}
-  _lobbyName: Dwarf_Simulator
+  _lobbyName: A_Gnome_Story
   _maxPlayer: 4
   _splineDolly: {fileID: 653027891}
   _dollyDotSettings: 0

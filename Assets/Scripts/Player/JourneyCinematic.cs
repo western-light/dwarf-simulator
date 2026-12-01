@@ -143,7 +143,7 @@ namespace DwarfSimulator.Player
             foreach (var camp in CampfireCheckpoint.All)
                 if (camp && camp.IsJourneyFinish)
                     destination = camp.DisplayName;
-            _overlay.SetTexts("DWARF SIMULATOR", "REACH THE BEACH", destination.ToUpperInvariant(), "");
+            _overlay.SetTexts("A GNOME STORY", "REACH THE BEACH", destination.ToUpperInvariant(), "");
 
             Vector3 ear = _startPosition;
             At(0f, () => CinematicSynth.Play(CinematicSynth.IntroSwell(IntroLength), ear, .7f, AudioBus.Music));
