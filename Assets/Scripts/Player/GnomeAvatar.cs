@@ -50,6 +50,7 @@ namespace DwarfSimulator.Player
         [SerializeField, Range(20f, 85f)] private float ragdollSlopeAngle = 45f;
         [SerializeField, Min(0f)] private float ragdollRecoveryDelay = 0.8f;
         [SerializeField, Min(0f)] private float ragdollRecoveryBlendDuration = 0.6f;
+        [SerializeField, Min(0.01f)] private float ragdollSplatDuration = 0.18f;
 
         private sealed class Bone
         {
@@ -59,17 +60,9 @@ namespace DwarfSimulator.Player
             public int Depth;
         }
 
-        private sealed class RagdollPart
-        {
-            public Bone Bone;
-            public Rigidbody Body;
-            public Collider Collider;
-            public CharacterJoint Joint;
-        }
-
         private struct Pose
         {
-            public float LUp, RUp, LKnee, RKnee;
+            public float LUp, RUp, LKnee, RKnee, LegSpread;
             public float LArm, RArm, LElbow, RElbow, ArmSpread;
             public float Lean, Twist, HeadPitch, HipsY;
             public float ChestRoll, NeckYaw, HeadRoll, ShoulderRoll, LToe, RToe, LFootLift, RFootLift;
@@ -80,6 +73,7 @@ namespace DwarfSimulator.Player
                 {
                     LUp = Mathf.Lerp(a.LUp, b.LUp, t), RUp = Mathf.Lerp(a.RUp, b.RUp, t),
                     LKnee = Mathf.Lerp(a.LKnee, b.LKnee, t), RKnee = Mathf.Lerp(a.RKnee, b.RKnee, t),
+                    LegSpread = Mathf.Lerp(a.LegSpread, b.LegSpread, t),
                     LArm = Mathf.Lerp(a.LArm, b.LArm, t), RArm = Mathf.Lerp(a.RArm, b.RArm, t),
                     LElbow = Mathf.Lerp(a.LElbow, b.LElbow, t), RElbow = Mathf.Lerp(a.RElbow, b.RElbow, t),
                     ArmSpread = Mathf.Lerp(a.ArmSpread, b.ArmSpread, t),
@@ -114,13 +108,10 @@ namespace DwarfSimulator.Player
 
         private Player _player;
         private PlayerMouvement _movement;
-        private Rigidbody _rootBody;
         private Transform _model;
         private Quaternion _modelRestRotation = Quaternion.identity;
         private readonly List<Bone> _bones = new();
-        private readonly List<RagdollPart> _ragdollParts = new();
         private readonly RaycastHit[] _avatarGroundHits = new RaycastHit[64];
-        private readonly List<Collider> _rootColliders = new();
         private Bone _hips, _spine, _chest, _neck, _head;
         private Bone _lUpLeg, _rUpLeg, _lLowLeg, _rLowLeg, _lFoot, _rFoot;
         private Bone _lShoulder, _rShoulder, _lArm, _rArm, _lForeArm, _rForeArm, _lToe, _rToe;
@@ -137,22 +128,30 @@ namespace DwarfSimulator.Player
         private bool _wasGrounded = true;
         private bool _grounded = true;
         private bool _ragdolled;
+        private bool _splatApplied;
+        private float _splatBlend, _splatEase, _sprawl, _splatAge;
+        private Vector3 _splatPoint;
+        private Vector3 _splatNormal = Vector3.up;
+        private Vector3 _modelRestPosition;
+        private Quaternion _baseRelative = Quaternion.identity;
+        private Quaternion _flatRotation = Quaternion.identity;
         private GnomeShards _shards;
         private Behaviour _groundRotator;
         private float _interactTime = -1f;
         private float _ragdollSafeTime;
         private float _airborneTime;
         private float _takeoff;
-        private float _recoveryElapsed;
-        private bool _recovering;
-        private readonly List<Vector3> _recoveryLocalPositions = new();
-        private readonly List<Quaternion> _recoveryLocalRotations = new();
-        private readonly List<Vector3> _recoveryWorldPositions = new();
-        private readonly List<Quaternion> _recoveryWorldRotations = new();
-        private readonly List<Vector3> _targetWorldPositions = new();
-        private readonly List<Quaternion> _targetWorldRotations = new();
-
         private const float InteractDuration = 0.7f;
+        private const float SplatGroundGap = 0.35f;
+        private const float SplatThickness = 0.1f;
+        private const float SplatWidth = 1.4f;
+        private const float SplatLength = 1.05f;
+        private const float SplatLift = 0.03f;
+        private const float SplatSlideMinSlope = 0.2f;
+        private const float SplatRayLift = 0.6f;
+        private const float SplatRayDepth = 1.2f;
+        private const float SplatMinNormalY = 0.5f;
+        private const float ShatterOriginHeight = 0.4f;
 
         public bool HasModel => _model != null;
         public bool IsRagdolled => _ragdolled;
@@ -188,7 +187,6 @@ namespace DwarfSimulator.Player
 
             _player = GetComponent<Player>();
             _movement = GetComponent<PlayerMouvement>();
-            _rootBody = GetComponent<Rigidbody>();
             Build();
             _samplePosition = transform.position;
             _sampleTime = Time.time;
@@ -202,8 +200,8 @@ namespace DwarfSimulator.Player
             {
                 _model.localScale = Vector3.one * modelScale;
                 _modelRestRotation = _model.localRotation;
+                _modelRestPosition = _model.localPosition;
                 CacheBones();
-                BuildRagdoll();
                 DisableAnimators();
                 EnsureGroundRotator();
                 return;
@@ -229,10 +227,10 @@ namespace DwarfSimulator.Player
             _modelRestRotation = Quaternion.Euler(0f, modelYaw, 0f) * _model.localRotation;
             _model.localRotation = _modelRestRotation;
             _model.localScale = Vector3.one * modelScale;
+            _modelRestPosition = _model.localPosition;
 
             ApplyParts();
             CacheBones();
-            BuildRagdoll();
             DisableAnimators();
             EnsureGroundRotator();
         }
@@ -319,13 +317,15 @@ namespace DwarfSimulator.Player
 
         public void PlayInteract() => _interactTime = 0f;
 
-        public bool Shatter(Vector3 velocity, Vector3 origin, float burst)
+        public bool Shatter(Vector3 impactVelocity)
         {
             if (_model == null || _shards != null)
                 return false;
-            _shards = new GnomeShards(_model, _head?.T, _lArm?.T, _rArm?.T, _lUpLeg?.T, _rUpLeg?.T);
-            _shards.Break(velocity, origin, burst);
-            SetRagdoll(false, false);
+            ResetSplat();
+            _shards = new GnomeShards(transform, _model, _chest?.T, _head?.T, _lArm?.T, _lForeArm?.T, _rArm?.T,
+                _rForeArm?.T, _lUpLeg?.T, _lLowLeg?.T, _rUpLeg?.T, _rLowLeg?.T);
+            _shards.Break(impactVelocity, transform.position + Vector3.up * ShatterOriginHeight,
+                PlayerDeathRules.ShatterBurst);
             return true;
         }
 
@@ -335,6 +335,23 @@ namespace DwarfSimulator.Player
                 return;
             _shards.Dispose();
             _shards = null;
+            ResetMotionState();
+        }
+
+        private void ResetMotionState()
+        {
+            _rawVelocity = Vector3.zero;
+            _verticalSpeed = 0f;
+            _prevFallSpeed = 0f;
+            _speed = 0f;
+            _landing = 0f;
+            _takeoff = 0f;
+            _airTime = 0f;
+            _airborneTime = 0f;
+            _grounded = true;
+            _wasGrounded = true;
+            _samplePosition = transform.position;
+            _sampleTime = Time.time;
         }
 
         private void OnDestroy()
@@ -380,12 +397,8 @@ namespace DwarfSimulator.Player
 
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             Track(dt);
-            if (_ragdolled)
-                return;
             UpdateBlends(dt);
-
-            if (_recovering)
-                SnapshotRecoveryWorldPose();
+            UpdateSplat(dt);
             ResetBones();
             UpdateGroundRotator();
 
@@ -394,9 +407,11 @@ namespace DwarfSimulator.Player
             pose = Pose.Lerp(pose, SeatedPose(), _seatBlend);
             ApplyInteract(ref pose, dt);
             ApplyLanding(ref pose);
+            pose = Pose.Lerp(pose, SplatPose(), Mathf.SmoothStep(0f, 1f, _sprawl));
+            BeginSplat();
             Apply(pose);
             ApplyLimbIk(dt);
-            ApplyRecovery(dt);
+            PlaceSplat();
         }
 
         private void ApplyLimbIk(float dt)
@@ -682,278 +697,150 @@ namespace DwarfSimulator.Player
             if (_groundRotator == null)
                 return;
             bool seated = _seatBlend > 0.5f;
-            _groundRotator.enabled = !seated && !_recovering;
+            _groundRotator.enabled = !seated && !_splatApplied;
             if (seated)
                 _model.localRotation = _modelRestRotation;
         }
 
-        private void SnapshotRecoveryWorldPose()
+        public void SetRagdoll(bool active)
         {
-            _recoveryWorldPositions.Clear();
-            _recoveryWorldRotations.Clear();
-            for (int i = 0; i < _bones.Count; i++)
-            {
-                Transform bone = _bones[i].T;
-                Transform parent = bone.parent;
-                _recoveryWorldPositions.Add(parent.TransformPoint(_recoveryLocalPositions[i]));
-                _recoveryWorldRotations.Add(parent.rotation * _recoveryLocalRotations[i]);
-                bone.SetPositionAndRotation(_recoveryWorldPositions[i], _recoveryWorldRotations[i]);
-            }
-        }
-
-        private void ApplyRecovery(float dt)
-        {
-            if (!_recovering)
-                return;
-
-            bool seated = _player != null && _player.IsSeated;
-            if (seated)
-            {
-                _recovering = false;
-                return;
-            }
-
-            float t = ragdollRecoveryBlendDuration > 0f
-                ? Mathf.Clamp01((_recoveryElapsed + dt) / ragdollRecoveryBlendDuration)
-                : 1f;
-            float blend = Mathf.SmoothStep(0f, 1f, t);
-            _targetWorldPositions.Clear();
-            _targetWorldRotations.Clear();
-            foreach (Bone bone in _bones)
-            {
-                _targetWorldPositions.Add(bone.T.position);
-                _targetWorldRotations.Add(bone.T.rotation);
-            }
-            for (int i = 0; i < _bones.Count; i++)
-            {
-                Bone bone = _bones[i];
-                bone.T.SetPositionAndRotation(
-                    Vector3.Lerp(_recoveryWorldPositions[i], _targetWorldPositions[i], blend),
-                    Quaternion.Slerp(_recoveryWorldRotations[i], _targetWorldRotations[i], blend));
-            }
-            _recoveryLocalPositions.Clear();
-            _recoveryLocalRotations.Clear();
-            foreach (Bone bone in _bones)
-            {
-                _recoveryLocalPositions.Add(bone.T.localPosition);
-                _recoveryLocalRotations.Add(bone.T.localRotation);
-            }
-            _recoveryElapsed += dt;
-            if (t >= 1f)
-                _recovering = false;
-        }
-
-        private void BuildRagdoll()
-        {
-            _rootColliders.Clear();
-            foreach (Collider rootCollider in GetComponents<Collider>())
-                _rootColliders.Add(rootCollider);
-
-            AddRagdollPart(_hips, null, _spine, 0.13f, 4f);
-            AddRagdollPart(_spine, _hips, _chest, 0.11f, 2f);
-            AddRagdollPart(_chest, _spine, _head, 0.15f, 3f);
-            AddRagdollPart(_head, _chest, null, 0.11f, 1f);
-            AddRagdollPart(_lUpLeg, _hips, _lLowLeg, 0.09f, 1.5f);
-            AddRagdollPart(_rUpLeg, _hips, _rLowLeg, 0.09f, 1.5f);
-            AddRagdollPart(_lLowLeg, _lUpLeg, _lFoot, 0.07f, 1f);
-            AddRagdollPart(_rLowLeg, _rUpLeg, _rFoot, 0.07f, 1f);
-            AddRagdollPartToTransform(_lFoot, _lLowLeg, FindBoneTransform("Toe.L"), 0.07f, 0.5f);
-            AddRagdollPartToTransform(_rFoot, _rLowLeg, FindBoneTransform("Toe.R"), 0.07f, 0.5f);
-            AddRagdollPart(_lArm, _chest, _lForeArm, 0.065f, 0.8f);
-            AddRagdollPart(_rArm, _chest, _rForeArm, 0.065f, 0.8f);
-            AddRagdollPartToTransform(_lForeArm, _lArm, FindBoneTransform("Hand.L"), 0.065f, 0.5f);
-            AddRagdollPartToTransform(_rForeArm, _rArm, FindBoneTransform("Hand.R"), 0.065f, 0.5f);
-
-            RagdollPart hipsPart = _ragdollParts.Find(part => part.Bone == _hips);
-            if (hipsPart != null && _rootBody != null)
-            {
-                CharacterJoint rootJoint = _hips.T.gameObject.AddComponent<CharacterJoint>();
-                rootJoint.anchor = Vector3.zero;
-                rootJoint.axis = Vector3.right;
-                rootJoint.swingAxis = Vector3.up;
-                rootJoint.lowTwistLimit = new SoftJointLimit { limit = -35f };
-                rootJoint.highTwistLimit = new SoftJointLimit { limit = 35f };
-                rootJoint.swing1Limit = new SoftJointLimit { limit = 45f };
-                rootJoint.swing2Limit = new SoftJointLimit { limit = 35f };
-                rootJoint.autoConfigureConnectedAnchor = false;
-                rootJoint.enableProjection = true;
-                hipsPart.Joint = rootJoint;
-            }
-
-            foreach (RagdollPart part in _ragdollParts)
-            {
-                part.Body.isKinematic = true;
-                foreach (Collider rootCollider in _rootColliders)
-                    Physics.IgnoreCollision(part.Collider, rootCollider, true);
-                part.Collider.enabled = false;
-            }
-        }
-
-        private Transform FindBoneTransform(string name)
-        {
-            foreach (Transform child in _model.GetComponentsInChildren<Transform>(true))
-                if (child.name == name)
-                    return child;
-            Debug.LogWarning($"Gnome bone '{name}' not found; using a spherical ragdoll collider.", this);
-            return null;
-        }
-
-        private void AddRagdollPart(Bone bone, Bone parent, Bone child, float radius, float mass) =>
-            AddRagdollPartToTransform(bone, parent, child != null ? child.T : null, radius, mass);
-
-        private void AddRagdollPartToTransform(Bone bone, Bone parent, Transform child, float radius, float mass)
-        {
-            if (bone == null)
-                return;
-
-            Rigidbody body = bone.T.GetComponent<Rigidbody>();
-            if (body == null)
-                body = bone.T.gameObject.AddComponent<Rigidbody>();
-            body.mass = mass;
-            body.useGravity = true;
-            body.interpolation = RigidbodyInterpolation.None;
-            body.solverIterations = Mathf.Max(body.solverIterations, 12);
-            body.solverVelocityIterations = Mathf.Max(body.solverVelocityIterations, 4);
-
-            float worldRadius = radius * Mathf.Max(Mathf.Abs(_model.lossyScale.x),
-                Mathf.Abs(_model.lossyScale.y), Mathf.Abs(_model.lossyScale.z));
-            Collider collider;
-            if (child != null)
-            {
-                Vector3 segment = bone.T.InverseTransformPoint(child.position);
-                float length = segment.magnitude;
-                GameObject shape = new GameObject("RagdollCollider");
-                shape.layer = bone.T.gameObject.layer;
-                shape.transform.SetParent(bone.T, false);
-                shape.transform.localPosition = segment * 0.5f;
-                shape.transform.localRotation = Quaternion.FromToRotation(Vector3.up, segment.normalized);
-                CapsuleCollider capsule = shape.AddComponent<CapsuleCollider>();
-                capsule.direction = 1;
-                Vector3 scale = shape.transform.lossyScale;
-                float radiusScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z), 0.0001f);
-                float heightScale = Mathf.Max(Mathf.Abs(scale.y), 0.0001f);
-                capsule.radius = worldRadius / radiusScale;
-                float worldLength = Vector3.Distance(bone.T.position, child.position);
-                capsule.height = (worldLength + 2f * worldRadius) / heightScale;
-                capsule.height = Mathf.Max(capsule.height, 2f * capsule.radius);
-                collider = capsule;
-            }
-            else
-            {
-                GameObject shape = new GameObject("RagdollCollider");
-                shape.layer = bone.T.gameObject.layer;
-                shape.transform.SetParent(bone.T, false);
-                SphereCollider sphere = shape.AddComponent<SphereCollider>();
-                Vector3 scale = shape.transform.lossyScale;
-                float sphereScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y),
-                    Mathf.Abs(scale.z), 0.0001f);
-                sphere.radius = worldRadius / sphereScale;
-                collider = sphere;
-            }
-
-            CharacterJoint joint = null;
-            if (parent != null)
-            {
-                Rigidbody parentBody = parent.T.GetComponent<Rigidbody>();
-                if (parentBody != null)
-                {
-                    joint = bone.T.gameObject.AddComponent<CharacterJoint>();
-                    joint.connectedBody = parentBody;
-                    joint.anchor = Vector3.zero;
-                    joint.autoConfigureConnectedAnchor = false;
-                    joint.connectedAnchor = parent.T.InverseTransformPoint(bone.T.position);
-                    joint.enableProjection = true;
-                    joint.axis = Vector3.right;
-                    joint.swingAxis = Vector3.up;
-                    joint.lowTwistLimit = new SoftJointLimit { limit = -35f };
-                    joint.highTwistLimit = new SoftJointLimit { limit = 35f };
-                    joint.swing1Limit = new SoftJointLimit { limit = 45f };
-                    joint.swing2Limit = new SoftJointLimit { limit = 35f };
-                }
-            }
-
-            _ragdollParts.Add(new RagdollPart
-            {
-                Bone = bone,
-                Body = body,
-                Collider = collider,
-                Joint = joint
-            });
-        }
-
-        public void SetRagdoll(bool active, bool blendRecovery = true)
-        {
-            if (_ragdolled == active || _ragdollParts.Count == 0)
+            if (_ragdolled == active || _model == null)
                 return;
 
             _ragdolled = active;
             _ragdollSafeTime = 0f;
             if (active)
-            {
-                _recovering = false;
-                Vector3 velocity = _rootBody != null ? _rootBody.linearVelocity : _rawVelocity;
-                foreach (RagdollPart part in _ragdollParts)
-                {
-                    part.Collider.enabled = true;
-                    if (part.Bone == _hips && part.Joint != null)
-                    {
-                        part.Joint.connectedBody = _rootBody;
-                        part.Joint.connectedAnchor =
-                            _rootBody.transform.InverseTransformPoint(_hips.T.position);
-                    }
-                    part.Body.isKinematic = part.Bone == _hips && _rootBody == null;
-                    if (!part.Body.isKinematic)
-                    {
-                        part.Body.interpolation = RigidbodyInterpolation.Interpolate;
-                        part.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-                        part.Body.linearVelocity = velocity;
-                    }
-                }
-                for (int i = 0; i < _ragdollParts.Count; i++)
-                {
-                    Collider collider = _ragdollParts[i].Collider;
-                    foreach (Collider rootCollider in _rootColliders)
-                        if (rootCollider.enabled)
-                            Physics.IgnoreCollision(collider, rootCollider, true);
-                    for (int j = 0; j < i; j++)
-                        Physics.IgnoreCollision(collider, _ragdollParts[j].Collider, true);
-                }
-                if (_groundRotator != null)
-                    _groundRotator.enabled = false;
                 return;
-            }
 
-            _recoveryElapsed = 0f;
-            _recovering = blendRecovery && ragdollRecoveryBlendDuration > 0f &&
-                          (_player == null || !_player.IsSeated);
-
-            _recoveryLocalPositions.Clear();
-            _recoveryLocalRotations.Clear();
-            foreach (Bone bone in _bones)
-            {
-                _recoveryLocalPositions.Add(bone.T.localPosition);
-                _recoveryLocalRotations.Add(bone.T.localRotation);
-            }
-
-            foreach (RagdollPart part in _ragdollParts)
-            {
-                part.Body.collisionDetectionMode = CollisionDetectionMode.Discrete;
-                part.Body.interpolation = RigidbodyInterpolation.None;
-                part.Body.isKinematic = true;
-                if (part.Bone == _hips && part.Joint != null)
-                    part.Joint.connectedBody = null;
-                part.Collider.enabled = false;
-            }
-            if (!_recovering)
-            {
-                ResetBones();
-                _model.localRotation = _modelRestRotation;
-            }
             _landing = 0f;
             _takeoff = 0f;
             if (_movement != null)
                 _movement.OnRagdollEnded();
         }
+
+        private void UpdateSplat(float dt)
+        {
+            bool grounded = false;
+            if (_ragdolled || _splatBlend > 0f)
+            {
+                bool found = TryFindSplatGround(transform.position, out Vector3 point, out Vector3 normal);
+                if (found)
+                {
+                    _splatPoint = point;
+                    _splatNormal = normal;
+                    grounded = Vector3.Dot(transform.position - point, normal) < SplatGroundGap;
+                }
+            }
+
+            float target = _ragdolled && grounded ? 1f : 0f;
+            _splatBlend = Mathf.MoveTowards(_splatBlend, target, dt / SplatDuration(target > _splatBlend));
+            float sprawlTarget = _ragdolled ? 1f : 0f;
+            _sprawl = Mathf.MoveTowards(_sprawl, sprawlTarget, dt / SplatDuration(sprawlTarget > _sprawl));
+            _splatEase = Mathf.SmoothStep(0f, 1f, _splatBlend);
+            _splatAge = _splatBlend >= 1f ? _splatAge + dt : 0f;
+        }
+
+        private bool TryFindSplatGround(Vector3 position, out Vector3 point, out Vector3 normal)
+        {
+            point = position;
+            normal = Vector3.up;
+            int count = Physics.RaycastNonAlloc(position + Vector3.up * SplatRayLift, Vector3.down,
+                _avatarGroundHits, SplatRayLift + SplatRayDepth, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            float closest = float.PositiveInfinity;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = _avatarGroundHits[i];
+                if (hit.collider.transform == transform || hit.collider.transform.IsChildOf(transform) ||
+                    hit.normal.y < SplatMinNormalY || hit.distance >= closest)
+                    continue;
+                closest = hit.distance;
+                point = hit.point;
+                normal = hit.normal;
+                found = true;
+            }
+            return found;
+        }
+
+        private float SplatDuration(bool pressing) =>
+            Mathf.Max(0.01f, pressing ? ragdollSplatDuration : ragdollRecoveryBlendDuration);
+
+        private Quaternion SplatTargetRotation()
+        {
+            Vector3 normal = _splatNormal;
+            Vector3 downhill = Vector3.ProjectOnPlane(Vector3.down, normal);
+            Vector3 heading = downhill.magnitude > SplatSlideMinSlope
+                ? downhill
+                : Vector3.ProjectOnPlane(transform.forward, normal);
+            if (heading.sqrMagnitude < 0.0001f)
+                heading = Vector3.ProjectOnPlane(Vector3.forward, normal);
+            return Quaternion.LookRotation(-normal, heading.normalized) * _modelRestRotation;
+        }
+
+        private void BeginSplat()
+        {
+            if (_splatBlend <= 0f)
+            {
+                if (_splatApplied)
+                    EndSplat();
+                return;
+            }
+
+            Quaternion target = SplatTargetRotation();
+            if (!_splatApplied)
+            {
+                _splatApplied = true;
+                _baseRelative = Quaternion.Inverse(transform.rotation) * _model.rotation;
+                _flatRotation = target;
+            }
+            else
+                _flatRotation = Quaternion.Slerp(_flatRotation, target, 1f - Mathf.Exp(-12f * Time.deltaTime));
+
+            _model.localScale = Vector3.one * modelScale;
+            _model.rotation = Quaternion.Slerp(transform.rotation * _baseRelative, _flatRotation, _splatEase);
+        }
+
+        private void PlaceSplat()
+        {
+            if (!_splatApplied)
+                return;
+
+            float wobble = Mathf.Exp(-8f * _splatAge) * Mathf.Sin(26f * _splatAge);
+            var bodyScale = new Vector3(
+                Mathf.Lerp(1f, SplatWidth, _splatEase),
+                Mathf.Lerp(1f, SplatLength, _splatEase),
+                Mathf.Lerp(1f, SplatThickness, _splatEase) * (1f + 0.5f * wobble));
+            Vector3 local = Quaternion.Inverse(_modelRestRotation) * bodyScale;
+            Vector3 scale = modelScale * new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z));
+
+            Vector3 hips = _model.InverseTransformPoint(_hips.T.position);
+            Vector3 flatPosition = _splatPoint + _splatNormal * SplatLift - _model.rotation * Vector3.Scale(scale, hips);
+            _model.position = Vector3.Lerp(transform.TransformPoint(_modelRestPosition), flatPosition, _splatEase);
+            _model.localScale = scale;
+        }
+
+        private void EndSplat()
+        {
+            _splatApplied = false;
+            _model.localScale = Vector3.one * modelScale;
+            _model.localPosition = _modelRestPosition;
+            _model.rotation = transform.rotation * _baseRelative;
+        }
+
+        private void ResetSplat()
+        {
+            _ragdolled = false;
+            _splatBlend = 0f;
+            _splatEase = 0f;
+            _sprawl = 0f;
+            _splatAge = 0f;
+            if (_splatApplied)
+                EndSplat();
+            ResetBones();
+        }
+
+        private static Pose SplatPose() => new Pose { ArmSpread = 80f, LegSpread = 22f };
 
         private Pose LocomotionPose()
         {
@@ -1130,8 +1017,8 @@ namespace DwarfSimulator.Player
                 * Quaternion.AngleAxis(p.NeckYaw * 0.5f, up)
                 * Quaternion.AngleAxis(p.HeadRoll, fwd));
 
-            Rotate(_lUpLeg, Forward(p.LUp));
-            Rotate(_rUpLeg, Forward(p.RUp));
+            Rotate(_lUpLeg, Forward(p.LUp) * Quaternion.AngleAxis(p.LegSpread, fwd));
+            Rotate(_rUpLeg, Forward(p.RUp) * Quaternion.AngleAxis(-p.LegSpread, fwd));
             Rotate(_lLowLeg, Backward(p.LKnee));
             Rotate(_rLowLeg, Backward(p.RKnee));
             // Keep feet roughly level with the ground while the legs swing.

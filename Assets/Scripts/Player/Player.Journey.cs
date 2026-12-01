@@ -134,13 +134,15 @@ namespace DwarfSimulator.Player
         [ObserversRpc(runLocally: true)]
         private void TeleportJourneyRpc(Vector3 position, Quaternion rotation)
         {
-            Revive();
-            _rigidbody.linearVelocity = Vector3.zero;
-            _rigidbody.angularVelocity = Vector3.zero;
             transform.SetPositionAndRotation(position, rotation);
             _rigidbody.position = position;
             _rigidbody.rotation = rotation;
+            Physics.SyncTransforms();
             _networkTransform.ClearInterpolation(position, rotation, null);
+            Revive();
+            _rigidbody.linearVelocity = Vector3.zero;
+            _rigidbody.angularVelocity = Vector3.zero;
+            _rigidbody.Sleep();
         }
         public void FinishJourneyTransition()
         {

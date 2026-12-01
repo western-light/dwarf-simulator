@@ -9,6 +9,8 @@ namespace DwarfSimulator.Player
         private const float GroundCheckMargin = 0.05f;
         private const float JumpBufferDuration = 0.15f;
         private const float MinGroundNormalY = 0.15f;
+        private const float BuriedDepthThreshold = 0.25f;
+        private const float BuriedSurfaceOffset = 0.02f;
 
         [SerializeField] private float moveSpeed = 5f;
         [SerializeField] private float runSpeed = 5f;
@@ -51,6 +53,7 @@ namespace DwarfSimulator.Player
             _defaultUseGravity = _rb.useGravity;
             _rb.freezeRotation = true;
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
+            _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         }
 
         void Start()
@@ -128,6 +131,8 @@ namespace DwarfSimulator.Player
             if (_anim != null) _anim.SetBool("Walk", moveDirection.magnitude > 0);
             if (_anim != null) _anim.SetBool("Run", run);
             
+            RecoverFromBuried();
+
             bool grounded = CheckGround(out Vector3 groundNormal);
             float slopeAngle = grounded ? Vector3.Angle(groundNormal, Vector3.up) : 0f;
             bool steepSlope = grounded && slopeAngle > maxWalkableSlopeAngle;
@@ -215,6 +220,37 @@ namespace DwarfSimulator.Player
             float lateralTarget = Vector3.Dot(wanted, lateral);
             lateralSpeed = Mathf.MoveTowards(lateralSpeed, lateralTarget, slideControlAcceleration * dt);
             return Vector3.ClampMagnitude(downhill * downhillSpeed + lateral * lateralSpeed, maxSlideSpeed);
+        }
+
+        private void RecoverFromBuried()
+        {
+            if (_col == null || !_col.enabled || _rb.isKinematic)
+                return;
+            Bounds bounds = _col.bounds;
+            Vector3 origin = new Vector3(bounds.center.x, bounds.max.y - 0.05f, bounds.center.z);
+            float length = bounds.size.y + 0.5f;
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, _groundHits, length,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float best = float.PositiveInfinity;
+            float surfaceY = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = _groundHits[i];
+                if (hit.collider.transform == transform || hit.collider.transform.IsChildOf(transform) ||
+                    hit.rigidbody != null || hit.normal.y < MinGroundNormalY || hit.distance >= best)
+                    continue;
+                best = hit.distance;
+                surfaceY = hit.point.y;
+            }
+            if (float.IsPositiveInfinity(best))
+                return;
+            float depth = surfaceY - bounds.min.y;
+            if (depth < BuriedDepthThreshold)
+                return;
+            _rb.position += Vector3.up * (depth + BuriedSurfaceOffset);
+            Vector3 velocity = _rb.linearVelocity;
+            if (velocity.y < 0f)
+                _rb.linearVelocity = new Vector3(velocity.x, 0f, velocity.z);
         }
 
         internal bool CheckGround(out Vector3 normal)

@@ -72,8 +72,7 @@ namespace DwarfSimulator.Player
             _rigidbody.angularVelocity = Vector3.zero;
             _rigidbody.isKinematic = true;
             _collider.enabled = false;
-            Vector3 origin = transform.position + Vector3.up * 0.4f;
-            _avatar.Shatter(impactVelocity, origin, PlayerDeathRules.ShatterBurst);
+            _avatar.Shatter(impactVelocity);
             GameAudio.Play(GameSound.BodyImpact, transform.position, seed, 1f);
             if (isOwner)
                 GetComponent<PlayerInteract>()?.CloseForPause();
