@@ -145,6 +145,7 @@ namespace DwarfSimulator.Car
         private CarControllerBase _car;
         private PlayerCarControl _driver;
         private CarCockpit _cockpit;
+        private CarTireTracks _tireTracks;
         private Interactable _interactable;
         private InputAction _leaveAction;
         private (float steer, float throttle, float brake) _lastInput;
@@ -161,8 +162,12 @@ namespace DwarfSimulator.Car
             _cockpit.Build(bottom);
             InitializeJourneyInteractions();
             InitializeUpgrades();
+            InitializeDamage();
+            InitializeSignals();
             if (!TryGetComponent(out _soundEmitter))
                 _soundEmitter = gameObject.AddComponent<CarSoundEmitter>();
+            if (!TryGetComponent(out _tireTracks))
+                _tireTracks = gameObject.AddComponent<CarTireTracks>();
         }
 
         protected override void OnSpawned()
@@ -178,6 +183,8 @@ namespace DwarfSimulator.Car
             _loadout.onChanged += OnLoadoutChanged;
             OnLoadoutChanged(_loadout.value);
             SpawnLoot();
+            SubscribeDamage();
+            SubscribeSignals();
 
             _recovering = false;
             _awaitingRecovery = false;
@@ -189,6 +196,8 @@ namespace DwarfSimulator.Car
         protected override void OnDespawned()
         {
             _soundEmitter.enabled = false;
+            UnsubscribeDamage();
+            UnsubscribeSignals();
             _loadout.onChanged -= OnLoadoutChanged;
             _seats.onChanged -= OnAssignmentsChanged;
             for (int seat = 0; seat < _occupants.Length; seat++)
@@ -213,6 +222,8 @@ namespace DwarfSimulator.Car
             if (isServer)
             {
                 RemoveDisconnectedPlayers();
+                TrackServerVelocity();
+                UpdateServerSignals();
                 visualSteer = _car.SteerInput;
                 visualThrottle = _driver.RemoteThrottle;
                 visualBrake = _driver.RemoteBrake;
@@ -236,6 +247,7 @@ namespace DwarfSimulator.Car
             for (int seat = SeatAssignments.FirstPassengerSeat; seat < SeatAssignments.SeatCount; seat++)
                 onPassenger |= IsLocalOccupant(seat);
             _interactable.SetGlowSuppressed(onTop || onBottom || onPassenger);
+            ReadSignalInput(onTop || onBottom || onPassenger);
             if (!onTop && !onBottom && !onPassenger)
                 return;
 
@@ -289,6 +301,8 @@ namespace DwarfSimulator.Car
                 return "Unavailable";
             if (choiceIndex == _exitChoice)
                 return player != null && player.IsSeated && player.SeatInteractable == _interactable ? null : "Already outside";
+            if (choiceIndex == _repairChoice)
+                return RepairUnavailableReason(player);
             if (IsUpgradeChoice(choiceIndex))
                 return UpgradeUnavailableReason(choiceIndex, player);
             if (choiceIndex < 0 || choiceIndex > 2)
@@ -310,6 +324,8 @@ namespace DwarfSimulator.Car
 
         public string ChoiceName(int choiceIndex, Player.Player player, string defaultName)
         {
+            if (choiceIndex == _repairChoice)
+                return RepairChoiceName(defaultName);
             if (IsUpgradeChoice(choiceIndex))
                 return UpgradeChoiceName(choiceIndex, player, defaultName);
             if (choiceIndex < 0 || choiceIndex > 1 || player == null || !player.owner.HasValue)

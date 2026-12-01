@@ -81,6 +81,8 @@ namespace DwarfSimulator.Car
         {
             if (choiceIndex == _exitChoice)
                 return player != null && player.IsSeated && player.SeatInteractable == _interactable;
+            if (choiceIndex == _repairChoice)
+                return IsRepairVisible(player);
             if (!IsUpgradeChoice(choiceIndex))
                 return true;
             if (TryGetUninstallSlot(choiceIndex, out CarUpgradeSlot slot))

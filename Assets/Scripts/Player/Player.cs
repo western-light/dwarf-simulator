@@ -22,6 +22,10 @@ namespace DwarfSimulator.Player
         public string SeatDescription { get; private set; }
         public Interactor.CarriedItemHud CarriedItem { get; set; }
 
+        private const float EjectWindow = 2f;
+        private Vector3 _ejectVelocity;
+        private float _ejectUntil;
+
         private void Awake()
         {
             if (!TryGetComponent<JourneyPlayer>(out _)) gameObject.AddComponent<JourneyPlayer>();
@@ -34,6 +38,8 @@ namespace DwarfSimulator.Player
                 _avatar = gameObject.AddComponent<GnomeAvatar>();
             if (!TryGetComponent<PlayerSoundEmitter>(out _))
                 gameObject.AddComponent<PlayerSoundEmitter>();
+            if (!TryGetComponent<PlayerFootprints>(out _))
+                gameObject.AddComponent<PlayerFootprints>();
         }
 
         public void NotifyInteract()
@@ -105,6 +111,25 @@ namespace DwarfSimulator.Player
             _rigidbody.isKinematic = false;
             transform.SetPositionAndRotation(position, rotation);
             _networkTransform.enabled = true;
+            ApplyPendingEject();
+        }
+
+        public void Eject(Vector3 velocity)
+        {
+            _ejectVelocity = velocity;
+            _ejectUntil = Time.time + EjectWindow;
+            if (!IsSeated)
+                ApplyPendingEject();
+        }
+
+        private void ApplyPendingEject()
+        {
+            if (Time.time > _ejectUntil)
+                return;
+            _ejectUntil = 0f;
+            if (isOwner)
+                _rigidbody.linearVelocity = _ejectVelocity;
+            _avatar.SetRagdoll(true);
         }
 
         private void LateUpdate() => FollowSeat();

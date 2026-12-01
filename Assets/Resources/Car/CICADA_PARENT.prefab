@@ -1,5 +1,67 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1810250411
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1810250412}
+  m_Layer: 0
+  m_Name: Passenger1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1810250412
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1810250411}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.797, y: 0.996, z: 0.645}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7873216080507721997}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1810250421
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1810250422}
+  m_Layer: 0
+  m_Name: Passenger2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1810250422
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1810250421}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.861, y: 0.34, z: 1.652}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7873216080507721997}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &371011736345654232
 GameObject:
   m_ObjectHideFlags: 0
@@ -195,6 +257,9 @@ GameObject:
   - component: {fileID: 8578278737818306058}
   - component: {fileID: 7339636131366293908}
   - component: {fileID: 5346971055408869384}
+  - component: {fileID: 5976132229578901886}
+  - component: {fileID: 7504083819541073668}
+  - component: {fileID: 1522823299622045658}
   m_Layer: 0
   m_Name: CICADA_PARENT
   m_TagString: Untagged
@@ -330,8 +395,6 @@ MonoBehaviour:
   _parent: {fileID: 0}
   _invertedPathToNearestParent: 
   _directChildren: []
-  displayName: Vehicle
-  showTargetFrame: 0
   choices:
   - Name: Steering
     Icon: {fileID: 0}
@@ -352,6 +415,7 @@ MonoBehaviour:
             m_BoolArgument: 0
           m_CallState: 2
     Default: 0
+    MenuOnly: 0
   - Name: Pedals
     Icon: {fileID: 0}
     Color: {r: 1, g: 1, b: 1, a: 1}
@@ -371,6 +435,7 @@ MonoBehaviour:
             m_BoolArgument: 0
           m_CallState: 2
     Default: 0
+    MenuOnly: 0
   - Name: Passenger
     Icon: {fileID: 0}
     Color: {r: 1, g: 1, b: 1, a: 1}
@@ -390,6 +455,12 @@ MonoBehaviour:
             m_BoolArgument: 0
           m_CallState: 2
     Default: 0
+    MenuOnly: 0
+  displayName: Vehicle
+  showTargetFrame: 0
+  glow: 1
+  glowColor: {r: 1, g: 0.82, b: 0.35, a: 1}
+  glowIntensity: 0.3
 --- !u!114 &7339636131366293908
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -413,11 +484,19 @@ MonoBehaviour:
   _parent: {fileID: 0}
   _invertedPathToNearestParent: 
   _directChildren: []
+  damageIgnoredMass: 150
+  damageCooldown: 0.4
+  repairAmount: 0.15
+  repairCooldown: 1.5
+  upgradeReachTolerance: 0.5
   top: {fileID: 5335988764720186367}
   bottom: {fileID: 4873162507080220747}
   passengers:
   - {fileID: 1810250412}
   - {fileID: 1810250422}
+  exitDistance: 2.2
+  blackoutSeconds: 90
+  recoverySeconds: 30
 --- !u!114 &5346971055408869384
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -428,7 +507,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a014c23daebcfd518b6d0f4283d3b4b8, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.Controller.SimpleCarController
   _steerableWheels:
   - {fileID: 2969472829911131913}
@@ -457,6 +536,46 @@ MonoBehaviour:
   _maxMotorFrictionTorque: 75
   _motorInertia: 0.1
   _finalGearRatio: 8
+--- !u!114 &5976132229578901886
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5844391594909233614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c6b6840a3740c3aa3a3058d2e2059b3d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarDamageEffects
+--- !u!114 &7504083819541073668
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5844391594909233614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ed9830a5a22c2ed68e83f434a699a08, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarHorn
+--- !u!114 &1522823299622045658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5844391594909233614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53bb9dd9481e66944a2a22ffcc09860f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: DwarfSimulator.Car::DwarfSimulator.Car.CarHeadlights
+  range: 35
+  spotAngle: 65
+  intensity: 8
+  color: {r: 1, g: 0.95, b: 0.8, a: 1}
 --- !u!1 &6123201638619093826
 GameObject:
   m_ObjectHideFlags: 0
@@ -483,68 +602,6 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.797, y: 0.996, z: 0.645}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7873216080507721997}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1810250411
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1810250412}
-  m_Layer: 0
-  m_Name: Passenger1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1810250412
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1810250411}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.797, y: 0.996, z: 0.645}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7873216080507721997}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1810250421
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1810250422}
-  m_Layer: 0
-  m_Name: Passenger2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1810250422
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1810250421}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.861, y: 0.34, z: 1.652}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

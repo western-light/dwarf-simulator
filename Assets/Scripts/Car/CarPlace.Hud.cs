@@ -59,6 +59,8 @@ namespace DwarfSimulator.Car
         {
             if (index == _exitChoice)
                 return new InteractionPresentation("Exit", "Leave vehicle", HudGlyph.Exit);
+            if (index == _repairChoice)
+                return new InteractionPresentation("Repair", $"Vehicle health: {CarDamage.Percent(_health.value)}%", HudGlyph.Upgrade);
             if (IsUpgradeChoice(index))
             {
                 bool remove = TryGetUninstallSlot(index, out var slot);

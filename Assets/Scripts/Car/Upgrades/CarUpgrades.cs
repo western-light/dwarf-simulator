@@ -37,6 +37,8 @@ namespace DwarfSimulator.Car
         private GameObject _goggles;
         private bool _gogglesWarned;
 
+        private CarUpgradeStats _damagePenalty;
+
         public CarUpgradeStats Stats { get; private set; }
 
         public void Initialize(CarControllerBase car, CarCockpit cockpit)
@@ -50,6 +52,12 @@ namespace DwarfSimulator.Car
             }
         }
 
+        public void SetDamagePenalty(CarUpgradeStats penalty)
+        {
+            _damagePenalty = penalty;
+            _car.ApplyUpgrades(Stats + _damagePenalty);
+        }
+
         public void SetWearer(Player.Player player)
         {
             _wearer = player;
@@ -59,7 +67,7 @@ namespace DwarfSimulator.Car
         {
             EnsureMeasured();
             Stats = loadout.Stats();
-            _car.ApplyUpgrades(Stats);
+            _car.ApplyUpgrades(Stats + _damagePenalty);
 
             for (int i = 0; i < CarUpgradeSlots.Count; i++)
             {
