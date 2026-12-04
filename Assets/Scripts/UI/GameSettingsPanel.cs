@@ -618,6 +618,23 @@ namespace DwarfSimulator.UI
             int selected = Mathf.Max(0, Array.IndexOf(rates, limit));
             Dropdown("Frame limit", new[] { "30 FPS", "60 FPS", "120 FPS", "144 FPS", "Unlimited" }, selected,
                 i => { limit = rates[i]; Apply(); });
+
+            int view = Mathf.Clamp(GamePreferences.ViewDistance, 0, 3);
+            int vegetation = Mathf.Clamp(GamePreferences.Vegetation, 0, 2);
+            int shadows = Mathf.Clamp(GamePreferences.Shadows, 0, 3);
+            float scale = GamePreferences.RenderScale;
+            bool occlusion = GamePreferences.AmbientOcclusion;
+            void ApplyWorld() => GamePreferences.SetWorldGraphics(view, vegetation, shadows, scale, occlusion);
+            Dropdown("View distance", new[] { "Short", "Medium", "Far", "Very far" }, view, i => { view = i; ApplyWorld(); });
+            Dropdown("Vegetation", new[] { "Sparse", "Normal", "Lush" }, vegetation, i => { vegetation = i; ApplyWorld(); });
+            Dropdown("Shadows", new[] { "Off", "Low", "Medium", "High" }, shadows, i => { shadows = i; ApplyWorld(); });
+            float[] scales = { .5f, .67f, .8f, 1f };
+            int scaleIndex = 3;
+            for (int i = 0; i < scales.Length; i++)
+                if (Mathf.Abs(scales[i] - scale) < .02f) scaleIndex = i;
+            Dropdown("Render resolution", new[] { "50% (fastest)", "67%", "80%", "100%" }, scaleIndex,
+                i => { scale = scales[i]; ApplyWorld(); });
+            Dropdown("Ambient occlusion", new[] { "Off", "On" }, occlusion ? 1 : 0, i => { occlusion = i == 1; ApplyWorld(); });
         }
 
         private void Dropdown(string name, IReadOnlyList<string> options, int selected, Action<int> apply)

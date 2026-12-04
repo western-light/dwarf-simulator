@@ -2,6 +2,7 @@
     "name": "DwarfSimulator.Interaction.Tests",
     "references": [
         "DwarfSimulator.Player",
+        "DwarfSimulator.Lobby",
         "DwarfSimulator.Car",
         "PurrNet.Runtime",
         "DwarfSimulator.Audio",

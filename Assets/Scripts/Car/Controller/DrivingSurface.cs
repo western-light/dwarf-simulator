@@ -6,7 +6,9 @@ namespace DwarfSimulator.Car
     {
         Asphalt,
         Dirt,
-        Snow
+        Snow,
+        /// <summary>Meadow, scrub and slopes away from any track: slow and loose.</summary>
+        Rough
     }
 
     [DisallowMultipleComponent]
@@ -18,6 +20,10 @@ namespace DwarfSimulator.Car
         [SerializeField] private Vector2 extent;
         [SerializeField] private int resolution;
         [SerializeField] private byte[] snow = System.Array.Empty<byte>();
+
+        public System.Predicate<Vector3> SnowAt { private get; set; }
+        /// <summary>Optional: true where the ground is off any road or trail.</summary>
+        public System.Predicate<Vector3> RoughAt { private get; set; }
 
         public void SetSurface(DrivingSurfaceKind kind, DrivingSurface terrainSnow = null)
         {
@@ -35,8 +41,10 @@ namespace DwarfSimulator.Car
 
         public DrivingSurfaceKind At(Vector3 point)
         {
-            if (surface == DrivingSurfaceKind.Snow || IsSnow(point) || (snowMap && snowMap.IsSnow(point)))
+            if (surface == DrivingSurfaceKind.Snow || SnowAt?.Invoke(point) == true || IsSnow(point) || (snowMap && snowMap.IsSnow(point)))
                 return DrivingSurfaceKind.Snow;
+            if (RoughAt?.Invoke(point) == true)
+                return DrivingSurfaceKind.Rough;
             return surface;
         }
 
@@ -59,8 +67,16 @@ namespace DwarfSimulator.Car
             {
                 DrivingSurfaceKind.Snow => tread == TireTread.Snow ? 0.96f : tread == TireTread.OffRoad ? 0.53f : 0.35f,
                 DrivingSurfaceKind.Dirt => tread == TireTread.OffRoad ? 0.98f : tread == TireTread.Snow ? 0.76f : 0.64f,
+                DrivingSurfaceKind.Rough => tread == TireTread.OffRoad ? 0.86f : tread == TireTread.Snow ? 0.62f : 0.5f,
                 _ => 1f
             };
         }
+
+        /// <summary>Speed lost per second on this surface (fraction of the ground speed): tall grass, bumps, stones.</summary>
+        public static float Drag(DrivingSurfaceKind kind, TireTread tread) => kind switch
+        {
+            DrivingSurfaceKind.Rough => tread == TireTread.OffRoad ? .2f : .42f,
+            _ => 0f
+        };
     }
 }

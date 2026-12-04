@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using DwarfSimulator.Audio;
 using DwarfSimulator.Player;
 using PurrNet;
 using UnityEngine;
@@ -30,7 +31,7 @@ namespace DwarfSimulator.Car
                 checkpoint = null;
             Pose destination = new Pose(_journeyStartSaved ? _journeyStart : transform.position,
                 _journeyStartSaved ? _journeyRotation : transform.rotation);
-            if (checkpoint && checkpoint.TryGetVehicleSpawn(transform, destination.rotation, out var spawn))
+            if (checkpoint && checkpoint.TryGetVehicleSpawn(transform, destination.rotation, out var spawn, JourneyTeam))
                 destination = spawn;
             else checkpoint = null;
             BeginVehicleRecovery(checkpoint, destination);
@@ -50,9 +51,30 @@ namespace DwarfSimulator.Car
         {
             if (IsAvailableAtCheckpoint(checkpoint)) return true;
             if (!isSpawned || !isServer || _recovering || !checkpoint || checkpoint.gameObject.scene != gameObject.scene ||
-                HasLivingCrew() || !checkpoint.TryGetVehicleSpawn(transform, transform.rotation, out var destination))
+                HasLivingCrew() || !checkpoint.TryGetVehicleSpawn(transform, transform.rotation, out var destination, JourneyTeam))
                 return false;
             BeginVehicleRecovery(checkpoint, destination);
+            return true;
+        }
+
+        public bool HasDrivingCrew => _seats.value.Top.HasValue || _seats.value.Bottom.HasValue;
+
+        public bool HasFreeCrewSeat => !_awaitingRecovery && (!_seats.value.Top.HasValue || !_seats.value.Bottom.HasValue);
+
+        public bool TryAdmitCrewmate(Player.Player player)
+        {
+            if (!isSpawned || !isServer || _awaitingRecovery || !player || !player.owner.HasValue || player.IsDead ||
+                player.IsSeated || !CanUseCar(player))
+                return false;
+            ReconcileSeats();
+            SeatAssignments seats = _seats.value;
+            PlayerID id = player.owner.Value;
+            if (seats.Contains(id)) return false;
+            bool onTop = !seats.Top.HasValue;
+            if (!onTop && seats.Bottom.HasValue) return false;
+            if (!seats.TryAssign(id, onTop, out SeatAssignments updated)) return false;
+            _seats.value = updated;
+            PlayCarSound(GameSound.SeatEnter, transform.position);
             return true;
         }
 
@@ -99,7 +121,7 @@ namespace DwarfSimulator.Car
             // Another vehicle or player can enter the bay while the loading screen is up.
             if (_recoveryCheckpoint)
             {
-                if (_recoveryCheckpoint.TryGetVehicleSpawn(transform, destination.rotation, out var rechecked))
+                if (_recoveryCheckpoint.TryGetVehicleSpawn(transform, destination.rotation, out var rechecked, JourneyTeam))
                     destination = rechecked;
                 else if (crew.Count > 0 && _journeyStartSaved)
                     destination = new Pose(_journeyStart, _journeyRotation);

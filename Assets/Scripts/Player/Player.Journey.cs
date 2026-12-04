@@ -8,6 +8,8 @@ namespace DwarfSimulator.Player
 {
     public partial class Player
     {
+        private readonly SyncVar<int> _journeyTeam = new();
+        private JourneyTeams _teams;
         private readonly SyncList<int> _visitedCamps = new();
         private readonly SyncVar<int> _lastCheckpoint = new();
         private Vector3 _initialSpawn;
@@ -16,7 +18,16 @@ namespace DwarfSimulator.Player
         private int _journeyTicket;
         private float _spawnProtection;
         private Interactable _lastJourneyVehicle;
+        public int JourneyTeam => _journeyTeam.value;
+        public bool IsCrewmate(Player other) => other && other.gameObject.scene == gameObject.scene &&
+            other.JourneyTeam == JourneyTeam;
+        public bool HasVisitedCheckpoint(int key) => _visitedCamps.Contains(key);
         public int LastCheckpoint => _lastCheckpoint.value;
+        /// <summary>Server: raised once per crew member when a crew lights the finish fire (argument: team).</summary>
+        public static event System.Action<int> JourneyFinished;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetJourneyEvents() => JourneyFinished = null;
         public bool JourneyTransition => _journeyTransition;
         public bool JourneyCovered => _journeyCovered;
 
@@ -25,11 +36,11 @@ namespace DwarfSimulator.Player
             _initialSpawn = transform.position;
             _initialRotation = Quaternion.Euler(0, transform.eulerAngles.y, 0);
             _spawnProtection = Time.unscaledTime + 3;
-            if (isServer)
+            if (isServer && !FindAnyObjectByType<JourneyTeams>())
             {
                 foreach (var other in FindObjectsByType<Player>())
                 {
-                    if (other == this || !other.isSpawned || other.gameObject.scene != gameObject.scene) continue;
+                    if (other == this || !other.isSpawned || !IsCrewmate(other)) continue;
                     foreach (int key in other._visitedCamps) if (!_visitedCamps.Contains(key)) _visitedCamps.Add(key);
                     if (other.LastCheckpoint != 0) _lastCheckpoint.value = other.LastCheckpoint;
                 }
@@ -37,13 +48,27 @@ namespace DwarfSimulator.Player
             _visitedCamps.onChanged += OnCampsChanged;
             ApplyCampfires();
         }
-        private void OnCampsChanged(SyncListChange<int> change) => ApplyCampfires();
-        private void ApplyCampfires()
+        internal void AssignJourneyTeam(JourneyTeams teams, int team)
         {
+            _teams = teams;
+            _journeyTeam.value = team;
+            foreach (int key in teams.Checkpoints(team))
+            {
+                _visitedCamps.Add(key);
+                _lastCheckpoint.value = key;
+            }
+        }
+
+        private void OnCampsChanged(SyncListChange<int> change) => ApplyCampfires();
+
+        internal void ApplyCampfires()
+        {
+            if (!isOwner) return;
             foreach (var camp in CampfireCheckpoint.All)
                 if (camp && !camp.IsLobby && camp.gameObject.scene == gameObject.scene)
-                    camp.SetLit(_visitedCamps.Contains(camp.Key));
+                    camp.SetLit(HasVisitedCheckpoint(camp.Key));
         }
+
         public void RequestCheckpoint(int key) { if (isOwner && isSpawned) ActivateCheckpointRpc(key); }
 
         [ServerRpc]
@@ -51,21 +76,38 @@ namespace DwarfSimulator.Player
         {
             var camp = CampfireCheckpoint.Find(key);
             if (!camp || camp.IsLobby || camp.gameObject.scene != gameObject.scene || _journeyTransition ||
-                _visitedCamps.Contains(key) || (transform.position - camp.transform.position).sqrMagnitude > (camp.Radius + 1) * (camp.Radius + 1)) return;
+                HasVisitedCheckpoint(key) || (transform.position - camp.transform.position).sqrMagnitude > (camp.Radius + 1) * (camp.Radius + 1)) return;
+
+            string blockReason = camp.ActivationBlock?.Invoke(this);
+            if (blockReason != null)
+            {
+                if (owner.HasValue)
+                    CheckpointLockedRpc(owner.Value, blockReason);
+                return;
+            }
+
+            if (_teams)
+                _teams.Visit(JourneyTeam, key);
+            if (camp.IsJourneyFinish && JourneyTeam > 0)
+                JourneyFinished?.Invoke(JourneyTeam);
             foreach (var player in FindObjectsByType<Player>())
             {
-                if (!player.isSpawned || player.gameObject.scene != gameObject.scene) continue;
-                if (!player._visitedCamps.Contains(key)) player._visitedCamps.Add(key);
+                if (!player.isSpawned || !IsCrewmate(player)) continue;
+                if (!player.HasVisitedCheckpoint(key)) player._visitedCamps.Add(key);
                 player._lastCheckpoint.value = key;
+                if (player.owner.HasValue)
+                    player.CheckpointActivatedRpc(player.owner.Value, camp.DisplayName, camp.IsJourneyFinish, key);
             }
-            CheckpointActivatedRpc(camp.DisplayName, camp.IsJourneyFinish, key);
         }
 
-        [ObserversRpc]
-        private void CheckpointActivatedRpc(string checkpointName, bool finish, int key)
+        [TargetRpc]
+        private void CheckpointLockedRpc(PlayerID target, string reason) =>
+            FindAnyObjectByType<InteractorUI>()?.ShowMessage(reason);
+
+        [TargetRpc]
+        private void CheckpointActivatedRpc(PlayerID target, string checkpointName, bool finish, int key)
         {
-            if (finish && TryGetLocal(out var local) && local && local.isSpawned &&
-                JourneyCinematic.BeginFinale(local, CampfireCheckpoint.Find(key)))
+            if (finish && JourneyCinematic.BeginFinale(this, CampfireCheckpoint.Find(key)))
                 return;
             string message = finish
                 ? "Journey complete!\nYour crew reached " + checkpointName
@@ -94,6 +136,22 @@ namespace DwarfSimulator.Player
             float deadline = Time.unscaledTime + 10;
             while (!_journeyCovered && Time.unscaledTime < deadline) yield return null;
             if (!isSpawned) yield break;
+
+            // A crewmate who is still alive is the best place to come back: the duo needs both players to drive,
+            // so the fallen gnome rejoins them (straight into the free seat of their car) instead of a far campfire.
+            if (TryFindCrewmateSpawn(out var beside, out var ride))
+            {
+                TeleportJourneyRpc(beside.position, beside.rotation);
+                if (ride != null)
+                {
+                    yield return new WaitForSecondsRealtime(.25f);
+                    if (isSpawned && !ride.TryAdmitCrewmate(this) && owner.HasValue)
+                        CheckpointLockedRpc(owner.Value, "Your crewmate's car is full: hop in when it stops.");
+                }
+                FinishJourneyTransition();
+                yield break;
+            }
+
             var camp = CampfireCheckpoint.Find(LastCheckpoint);
             int index = owner.HasValue ? (int)(owner.Value.id % 8) : 0;
             Vector3 position = camp ? camp.RespawnPosition(index, false) : _initialSpawn;
@@ -101,6 +159,61 @@ namespace DwarfSimulator.Player
                 EnsureCheckpointVehicle(camp);
             TeleportJourneyRpc(position, camp ? camp.RespawnRotation(index, false, _initialRotation) : _initialRotation);
             FinishJourneyTransition();
+        }
+
+        private bool TryFindCrewmateSpawn(out Pose pose, out IJourneyVehicle vehicle)
+        {
+            pose = default;
+            vehicle = null;
+            if (JourneyTeam <= 0) return false;
+            foreach (var other in FindObjectsByType<Player>())
+            {
+                if (other == this || !other.isSpawned || !IsCrewmate(other) || other.IsDead || other._journeyTransition)
+                    continue;
+                if (other.IsSeated)
+                {
+                    var seat = other.SeatInteractable;
+                    if (!seat || !seat.TryGetComponent<IJourneyVehicle>(out var ride) || !ride.CanRecoverFor(JourneyTeam) ||
+                        !ride.HasFreeCrewSeat)
+                        continue;
+                    vehicle = ride;
+                    if (!TryGroundBeside(seat.transform, 2.8f, out pose))
+                        pose = new Pose(seat.transform.position + Vector3.up * 2.5f, Quaternion.Euler(0f, seat.transform.eulerAngles.y, 0f));
+                    return true;
+                }
+                if (TryGroundBeside(other.transform, 1.6f, out pose))
+                    return true;
+            }
+            return false;
+        }
+
+        // A safe standing spot right next to an anchor (a crewmate or their car), never on water or a ledge.
+        private static bool TryGroundBeside(Transform anchor, float distance, out Pose pose)
+        {
+            pose = default;
+            Vector3 forward = Vector3.ProjectOnPlane(anchor.forward, Vector3.up);
+            forward = forward.sqrMagnitude < .01f ? Vector3.forward : forward.normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector3[] around = { -right, right, -forward, forward };
+            foreach (var direction in around)
+            {
+                Vector3 origin = anchor.position + direction * distance + Vector3.up * 2.5f;
+                if (!Physics.Raycast(origin, Vector3.down, out var hit, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
+                    hit.rigidbody || hit.normal.y < .6f || Mathf.Abs(hit.point.y - anchor.position.y) > 3f)
+                    continue;
+                Vector3 at = hit.point + Vector3.up * .2f;
+                if (Physics.CheckCapsule(at + Vector3.up * .45f, at + Vector3.up * 1.4f, .3f, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore))
+                    continue;
+                bool hazard = false;
+                foreach (var trigger in Physics.OverlapSphere(at + Vector3.up * .5f, .4f, Physics.DefaultRaycastLayers,
+                             QueryTriggerInteraction.Collide))
+                    if (trigger.GetComponentInParent<JourneyHazard>()) hazard = true;
+                if (hazard) continue;
+                pose = new Pose(at, Quaternion.LookRotation(forward));
+                return true;
+            }
+            return false;
         }
 
         public void RememberJourneyVehicle(Interactable vehicle)
@@ -112,13 +225,13 @@ namespace DwarfSimulator.Player
         private void EnsureCheckpointVehicle(CampfireCheckpoint checkpoint)
         {
             if (_lastJourneyVehicle && _lastJourneyVehicle.gameObject.scene == checkpoint.gameObject.scene &&
-                _lastJourneyVehicle.TryGetComponent<IJourneyVehicle>(out var previous) && previous.TryRecoverToCheckpoint(checkpoint))
+                _lastJourneyVehicle.TryGetComponent<IJourneyVehicle>(out var previous) && previous.CanRecoverFor(JourneyTeam) && previous.TryRecoverToCheckpoint(checkpoint))
                 return;
 
             var available = FindObjectsByType<Interactable>();
             foreach (var item in available)
                 if (item.gameObject.scene == checkpoint.gameObject.scene &&
-                    item.TryGetComponent<IJourneyVehicle>(out var vehicle) && vehicle.IsAvailableAtCheckpoint(checkpoint))
+                    item.TryGetComponent<IJourneyVehicle>(out var vehicle) && vehicle.CanRecoverFor(JourneyTeam) && vehicle.IsAvailableAtCheckpoint(checkpoint))
                     return;
 
             // When the previous vehicle still has living occupants, offer a spare.
@@ -126,7 +239,7 @@ namespace DwarfSimulator.Player
                 .CompareTo((b.transform.position - checkpoint.transform.position).sqrMagnitude));
             foreach (var item in available)
                 if (item.gameObject.scene == checkpoint.gameObject.scene &&
-                    item.TryGetComponent<IJourneyVehicle>(out var vehicle) && vehicle.TryRecoverToCheckpoint(checkpoint))
+                    item.TryGetComponent<IJourneyVehicle>(out var vehicle) && vehicle.CanRecoverFor(JourneyTeam) && vehicle.TryRecoverToCheckpoint(checkpoint))
                     return;
         }
 
@@ -145,7 +258,7 @@ namespace DwarfSimulator.Player
             GetComponent<PlayerInteract>()?.CloseForPause();
             var theme = Resources.Load<MenuTheme>("DwarfMenuTheme");
             if (!theme) { JourneyCoveredRpc(ticket); return; }
-            var screen = GameLoadingScreen.Show(theme, "Returning to the last campfire…");
+            var screen = GameLoadingScreen.Show(theme, "Back on your feet… regrouping with your crew");
             await screen.WaitUntilCoveredAsync();
             if (this && isSpawned && isOwner) JourneyCoveredRpc(ticket);
             else if (screen) screen.Dismiss();

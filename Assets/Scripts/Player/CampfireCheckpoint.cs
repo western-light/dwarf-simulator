@@ -13,6 +13,8 @@ namespace DwarfSimulator.Player
         [SerializeField] private Transform[] respawnPoints;
         [Tooltip("Déplace et tourne ce repère pour choisir la position et le sens de la voiture.")]
         [SerializeField] private Transform vehicleRespawnPoint;
+        [Tooltip("Une place par équipe (équipe 1 = première place). Vide : la voiture utilise le point de reprise ci-dessus.")]
+        [SerializeField] private Transform[] vehicleBays;
         private ParticleSystem[] _flames;
         private Light[] _lights;
         private AudioSource[] _audio;
@@ -24,7 +26,20 @@ namespace DwarfSimulator.Player
         public bool IsLobby => alwaysLit || gameObject.scene.name == "MenuScene";
         public bool Lit => _lit;
         public bool IsJourneyFinish => journeyFinish;
+        public System.Func<Player, string> ActivationBlock { get; set; }
         public Transform VehicleRespawnPoint => vehicleRespawnPoint;
+
+        public void Configure(int key, string label, Transform parking, bool finish, float radius,
+            Transform[] bays = null, Transform[] spawns = null)
+        {
+            Key = key;
+            checkpointName = label;
+            vehicleRespawnPoint = parking;
+            journeyFinish = finish;
+            activationRadius = radius;
+            vehicleBays = bays;
+            if (spawns is { Length: > 0 }) respawnPoints = spawns;
+        }
 
         public bool IsInVehicleParking(Vector3 position)
         {
@@ -32,8 +47,23 @@ namespace DwarfSimulator.Player
             return Mathf.Abs(offset.y) <= 4f && new Vector2(offset.x, offset.z).sqrMagnitude <= 16f * 16f;
         }
 
-        public bool TryGetVehicleSpawn(Transform vehicle, Quaternion fallback, out Pose pose)
+        /// <summary>Finds a free spot for a recovered vehicle, preferring the bay reserved for its team.</summary>
+        public bool TryGetVehicleSpawn(Transform vehicle, Quaternion fallback, out Pose pose, int team = 0)
         {
+            if (vehicleBays is { Length: > 0 })
+            {
+                int preferred = team > 0 ? (team - 1) % vehicleBays.Length : 0;
+                for (int i = 0; i < vehicleBays.Length; i++)
+                {
+                    var bay = vehicleBays[(preferred + i) % vehicleBays.Length];
+                    if (!bay) continue;
+                    var bayRotation = Quaternion.Euler(0f, bay.eulerAngles.y, 0f);
+                    if (!IsVehicleSpawnClear(bay.position, bayRotation, vehicle)) continue;
+                    pose = new Pose(bay.position, bayRotation);
+                    return true;
+                }
+            }
+
             Vector3 position = RespawnPosition(0, true);
             Quaternion rotation = RespawnRotation(0, true, fallback);
             if (IsVehicleSpawnClear(position, rotation, vehicle))
@@ -81,7 +111,7 @@ namespace DwarfSimulator.Player
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() => All.Clear();
+        private static void ResetRegistry() => All.Clear();
 
         private void Awake()
         {
@@ -186,6 +216,15 @@ namespace DwarfSimulator.Player
             Gizmos.DrawLine(Vector3.up * .7f, new Vector3(0, .7f, 3.2f));
             Gizmos.DrawLine(new Vector3(0, .7f, 3.2f), new Vector3(.45f, .7f, 2.65f));
             Gizmos.DrawLine(new Vector3(0, .7f, 3.2f), new Vector3(-.45f, .7f, 2.65f));
+            Gizmos.matrix = previous;
+            if (vehicleBays == null) return;
+            Gizmos.color = new Color(.4f, 1f, .5f, .8f);
+            foreach (var bay in vehicleBays)
+            {
+                if (!bay) continue;
+                Gizmos.matrix = Matrix4x4.TRS(bay.position, Quaternion.Euler(0f, bay.eulerAngles.y, 0f), Vector3.one);
+                Gizmos.DrawWireCube(Vector3.up * .7f, new Vector3(2.3f, 1.4f, 4.3f));
+            }
             Gizmos.matrix = previous;
         }
     }

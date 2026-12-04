@@ -12,6 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b26da5e5df7f9a3cd907d750c709e573, type: 3}
   m_Name: EOS Lobby Provider
   m_EditorClassIdentifier: DwarfSimulator.Lobby.EOS::DwarfSimulator.Lobby.EOS.EOSLobbyProvider
-  _maxPlayers: 4
-  _bucketId: gnome-story
+  _bucketId: gnome-story-road-trip-v2
   _maxSearchResults: 50

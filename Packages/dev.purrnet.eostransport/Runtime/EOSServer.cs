@@ -96,6 +96,9 @@ namespace PurrNet.EOSTransport
 #endif
         }
 
+        internal bool TryGetPeerUserId(int connectionId, out string userId) =>
+            _connectionToUserId.TryGetValue(connectionId, out userId);
+
         public void SendToConnection(int connectionId, ByteData data, Channel channel)
         {
 #if EOS_SDK
@@ -298,6 +301,9 @@ namespace PurrNet.EOSTransport
 #if EOS_SDK
         void OnConnectionRequest(ref OnIncomingConnectionRequestInfo info)
         {
+            if (_transport.acceptPeer?.Invoke(info.RemoteUserId.ToString()) == false)
+                return;
+
             var acceptOptions = new AcceptConnectionOptions
             {
                 LocalUserId = info.LocalUserId,
@@ -314,7 +320,7 @@ namespace PurrNet.EOSTransport
         {
             var userIdStr = info.RemoteUserId.ToString();
 
-            if (_peers.ContainsKey(userIdStr))
+            if (_peers.ContainsKey(userIdStr) || _transport.acceptPeer?.Invoke(userIdStr) == false)
                 return;
 
             var peer = new EOSPeer(_transport, _p2p, _localUserId, info.RemoteUserId, _transport.socketName);

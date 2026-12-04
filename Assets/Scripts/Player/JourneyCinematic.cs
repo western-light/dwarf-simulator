@@ -178,7 +178,7 @@ namespace DwarfSimulator.Player
         {
             int count = 0;
             foreach (var other in FindObjectsByType<Player>())
-                if (other.isSpawned && other.gameObject.scene == _player.gameObject.scene)
+                if (other.isSpawned && _player.IsCrewmate(other))
                     count++;
             return Mathf.Max(1, count);
         }

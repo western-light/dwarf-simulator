@@ -38,6 +38,7 @@ namespace DwarfSimulator.Car
 
         public JourneyHudData ReadHud(Player.Player player)
         {
+            if (!CanUseCar(player)) return default;
             var seats = _seats.value;
             bool seated = player.IsSeated && player.SeatInteractable == _interactable;
             bool steering = seated && seats.Top == player.owner;

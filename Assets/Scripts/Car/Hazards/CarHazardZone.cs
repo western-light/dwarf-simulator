@@ -12,6 +12,13 @@ namespace DwarfSimulator.Car
 
         private readonly Dictionary<CarPlace, int> _lastStep = new Dictionary<CarPlace, int>();
 
+        public void Configure(float drag, float damage, float speedLimit)
+        {
+            dragPerSecond = drag;
+            damagePerSecond = damage;
+            maxSpeed = speedLimit;
+        }
+
         private void Reset()
         {
             Collider zone = GetComponent<Collider>();

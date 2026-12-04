@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 696f050eeab8063539be3f24c24e5e9c, type: 3}
   m_Name: EOS Game Allocator
   m_EditorClassIdentifier: DwarfSimulator.Lobby.EOS::DwarfSimulator.Lobby.EOS.EOSGameAllocator
-  _gameScene: GameScene
+  _gameScene: ProceduralJourney

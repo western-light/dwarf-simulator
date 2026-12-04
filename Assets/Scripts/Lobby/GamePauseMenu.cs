@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Globalization;
 using DwarfSimulator.UI;
 using PurrNet.Lobby;
 using PurrNet.UI;
@@ -76,6 +77,13 @@ namespace DwarfSimulator.Lobby
             AddAction(panel, "Settings", ShowSettings, 177);
             AddAction(panel, "Respawn", Respawn, 253);
             AddAction(panel, "Leave game", LeaveGame, 329);
+            if (FindAnyObjectByType<ProceduralJourney>() is { } world)
+            {
+                string seed = world.Seed.ToString(CultureInfo.InvariantCulture);
+                var copy = AddAction(panel, $"Copy seed · {seed}", () => GUIUtility.systemCopyBuffer = seed, 415);
+                var label = copy.GetComponentInChildren<TMP_Text>();
+                copy.onClick.AddListener(() => label.SetText($"Seed copied · {seed}"));
+            }
             EventSystem.current?.SetSelectedGameObject(_resumeButton.gameObject);
         }
 

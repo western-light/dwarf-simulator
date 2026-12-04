@@ -79,6 +79,8 @@ namespace DwarfSimulator.Car
 
         public bool IsChoiceVisible(int choiceIndex, Player.Player player)
         {
+            if (choiceIndex == 2 && JourneyTeam > 0)
+                return false;
             if (choiceIndex == _exitChoice)
                 return player != null && player.IsSeated && player.SeatInteractable == _interactable;
             if (choiceIndex == _repairChoice)
@@ -149,6 +151,11 @@ namespace DwarfSimulator.Car
             if (!Player.Player.TryGetPlayer(sender, out player))
             {
                 UpgradeMessage(sender, "Player unavailable");
+                return false;
+            }
+            if (!CanUseCar(player))
+            {
+                UpgradeMessage(sender, $"Team {JourneyTeam} vehicle");
                 return false;
             }
             if (_seats.value.Contains(sender))

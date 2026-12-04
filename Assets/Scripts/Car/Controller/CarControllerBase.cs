@@ -265,8 +265,14 @@ namespace DwarfSimulator.Car.Controller
                 return;
             }
 
-            _groundNormal = GetGroundNormal(out float grip);
+            _groundNormal = GetGroundNormal(out float grip, out float drag);
             _surfaceGrip = Mathf.MoveTowards(_surfaceGrip, grip, 5f * Time.fixedDeltaTime);
+            if (drag > 0f)
+            {
+                // Off-road the car wades through grass and stones: it loses speed instead of cutting corners for free.
+                Vector3 planar = Vector3.ProjectOnPlane(_rigidbody.linearVelocity, _groundNormal);
+                _rigidbody.AddForce(-planar * (drag * _rigidbody.mass), ForceMode.Force);
+            }
             _groundForward = Vector3.ProjectOnPlane(transform.forward, _groundNormal).normalized;
             _groundSideways = Vector3.ProjectOnPlane(transform.right, _groundNormal).normalized;
 
@@ -364,11 +370,12 @@ namespace DwarfSimulator.Car.Controller
             return false;
         }
 
-        private Vector3 GetGroundNormal(out float grip)
+        private Vector3 GetGroundNormal(out float grip, out float drag)
         {
             var normal = Vector3.zero;
             var count = 0;
             float totalGrip = 0f;
+            float totalDrag = 0f;
             foreach (var wheel in _wheels)
             {
                 if (!wheel.Grounded)
@@ -380,10 +387,12 @@ namespace DwarfSimulator.Car.Controller
                 var kind = hit.collider && hit.collider.TryGetComponent(out DrivingSurface surface)
                     ? surface.At(hit.point) : DrivingSurfaceKind.Asphalt;
                 totalGrip += DrivingSurface.GripMultiplier(kind, _tireTread);
+                totalDrag += DrivingSurface.Drag(kind, _tireTread);
                 count++;
             }
 
             grip = count > 0 ? totalGrip / count : 1f;
+            drag = count > 0 ? totalDrag / count : 0f;
             if (count == 0)
             {
                 return Vector3.zero;

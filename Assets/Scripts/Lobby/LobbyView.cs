@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 using PurrNet.UI;
 using TMPro;
@@ -31,7 +32,7 @@ namespace DwarfSimulator.Lobby
         public const string LOBBY_CONN_INFO = GameStartKeys.ConnInfo;
         public const string LOBBY_PUBLIC = "LOBBY_PUBLIC";
 
-        [SerializeField] private int _minPlayerCount = 2;
+        [SerializeField, Range(1, JourneyTeams.PlayerCount)] private int _minPlayerCount = 2;
         [Space]
 
         [SerializeField] private List<GameObject> _rocks;
@@ -52,7 +53,6 @@ namespace DwarfSimulator.Lobby
         [SerializeField] private LobbyManager _lobbyManager;
 
         [Space]
-        [SerializeField] private float _timeToStartGame = 3f;
         [SerializeField] private TMP_Text _lobbyStatus;
         [SerializeField] private TMP_Text _lobbyStatusDetails;
         [Space]
@@ -60,10 +60,9 @@ namespace DwarfSimulator.Lobby
         [SerializeField] private LobbyConnectionProvider _lobbyConnection;
         [SerializeField] private NetworkManager _networkManager;
 
+        private TMP_InputField _seedField;
         private ILobby _lobby;
         private bool _lobbyConnected;
-        private float _allReadyTimer;
-        private bool _wasAllReady;
         private bool _gameStarted;
         private bool _loadingGame;
         private bool _closingLobby;
@@ -95,18 +94,15 @@ namespace DwarfSimulator.Lobby
             ClearPlayerEntries();
 
             _orchestrator = orchestrator;
-            _allReadyTimer = _timeToStartGame;
             _readyStateInitialized = false;
             _lobbyEventsUnsubscribed = false;
             _gameStarted = false;
             _loadingGame = false;
-            _wasAllReady = false;
             _closingLobby = false;
             _localPlayerId = lobby?.localPlayer?.id;
             _previousGameConnection = previousGameConnection;
-            ResetStatusLabels();
-
             _lobby = lobby;
+            ResetStatusLabels();
             _orchestrator.activeLobby = lobby;
             _isPublic = ReadPublicVisibility(lobby);
             RefreshLobbyCode();
@@ -196,68 +192,6 @@ namespace DwarfSimulator.Lobby
         }
 
 
-        private void Update()
-        {
-            if (_lobby?.localPlayer == null || !_lobby.localPlayer.isOwner)
-                return;
-
-            if (_gameStarted)
-                return;
-
-            bool allReady = _lobby.players.Count > 0;
-
-            foreach (var player in _lobby.players)
-            {
-                if (!player.isReady)
-                {
-                    allReady = false;
-                    break;
-                }
-            }
-
-            // TODO : 
-            // if (allReady)
-            // {
-            //     if (!_wasAllReady)
-            //     {
-            //         _lobbyStatus.text = "STARTING GAME";
-            //         _lobby.lobbyData.SetData(LOBBY_STATUS_STRING, _lobbyStatus.text);
-            //         _wasAllReady = true;
-            //     }
-
-            //     _allReadyTimer -= Time.deltaTime;
-
-            //     if (_allReadyTimer < 0)
-            //     {
-            //         _gameStarted = true;
-            //         _allReadyTimer = 0f;
-
-            //         _lobbyStatusDetails.text = $"LOADING ...";
-            //         _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails.text);
-
-            //         StartGame();
-            //         return;
-            //     }
-
-            //     int secondsLeft = Mathf.CeilToInt(_allReadyTimer);
-            //     var text = $"{secondsLeft} ...";
-
-            //     if (text != _lobbyStatusDetails.text)
-            //     {
-            //         _lobbyStatusDetails.text = text;
-            //         _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, text);
-            //     }
-            // }
-            // else if (_wasAllReady)
-            // {
-            //     _wasAllReady = false;
-            //     _allReadyTimer = _timeToStartGame;
-            //     ResetStatusLabels();
-            //     _lobby.lobbyData.SetData(LOBBY_STATUS_STRING, _lobbyStatus.text);
-            //     _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails.text);
-            // }
-        }
-
         public void ButtonStartGame()
         {
             StartGame();
@@ -266,14 +200,20 @@ namespace DwarfSimulator.Lobby
         private bool CanStartGame()
         {
             return _lobby != null && !_closingLobby && !_gameStarted &&
-                   _lobby.isOwner && _lobby.players.Count >= _minPlayerCount;
+                   _lobby.isOwner && HasValidPlayerCount(_lobby.players.Count);
+        }
+
+        // Between the minimum set in the inspector and the 8 seats of the journey (4 teams of 2).
+        private bool HasValidPlayerCount(int count)
+        {
+            return count >= Mathf.Clamp(_minPlayerCount, 1, JourneyTeams.PlayerCount) && count <= JourneyTeams.PlayerCount;
         }
 
         private void SetLoadingStatus()
         {
             if (_lobby.isOwner)
             {
-                _lobbyStatusDetails.text = $"LOADING ...";
+                _lobbyStatusDetails.text = "LOADING ...";
                 _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails.text);
             }
         }
@@ -315,8 +255,33 @@ namespace DwarfSimulator.Lobby
         {
             bool isOwner = _lobby?.isOwner == true && !_closingLobby;
             RefreshVisibilityButton();
+            if (!_seedField)
+                CreateSeedField();
+            _seedField.interactable = isOwner && !_gameStarted;
             SetOwnerControlState(_startButton, isOwner);
             RefreshStartButton();
+        }
+
+        private void CreateSeedField()
+        {
+            var codeRect = (RectTransform)_lobbyCode.transform;
+            var row = (RectTransform)codeRect.parent;
+            _seedField = Instantiate(_lobbyCode, row.parent);
+            _seedField.name = "World Seed";
+            _seedField.transform.SetSiblingIndex(row.GetSiblingIndex() + 1);
+            var rect = (RectTransform)_seedField.transform;
+            rect.sizeDelta = new Vector2(row.sizeDelta.x, codeRect.sizeDelta.y);
+            _seedField.readOnly = false;
+            _seedField.contentType = TMP_InputField.ContentType.IntegerNumber;
+            _seedField.characterLimit = 11;
+            _seedField.SetTextWithoutNotify(string.Empty);
+
+            var text = _seedField.textComponent;
+            var placeholder = Instantiate(text, text.transform.parent);
+            placeholder.name = "Seed Placeholder";
+            placeholder.text = "World seed (blank = random)";
+            placeholder.alpha = .65f;
+            _seedField.placeholder = placeholder;
         }
 
         private void RefreshStartButton()
@@ -545,12 +510,26 @@ namespace DwarfSimulator.Lobby
             if (!CanStartGame())
                 return;
 
+            string input = _seedField.text.Trim();
+            int seed;
+            if (input.Length == 0)
+                seed = BitConverter.ToInt32(Guid.NewGuid().ToByteArray(), 0);
+            else if (!int.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out seed))
+            {
+                Toaster.PushError("Invalid world seed", "Enter a whole number from -2147483648 to 2147483647.");
+                return;
+            }
+
             _gameStarted = true;
             RefreshOwnerControls();
             SetLoadingStatus();
             var startingLobby = _lobby;
             LaunchGame(async screen =>
             {
+                if (!HasValidPlayerCount(startingLobby.players.Count))
+                    throw new InvalidOperationException(
+                        $"The journey needs {_minPlayerCount} to {JourneyTeams.PlayerCount} players.");
+
                 var orchestrator = _orchestrator;
                 var joinInfo = await orchestrator.gameAllocator.AllocateGame(startingLobby);
                 if (!this || _closingLobby || !ReferenceEquals(_lobby, startingLobby))
@@ -559,6 +538,7 @@ namespace DwarfSimulator.Lobby
                 if (!joinInfo.success)
                     throw new Exception(joinInfo.error);
 
+                joinInfo.connection.worldSeed = seed.ToString(CultureInfo.InvariantCulture);
                 GameStartKeys.PublishConnectionInfo(startingLobby, joinInfo.connection);
 
                 screen.SetStatus("Loading the world...");
@@ -568,6 +548,7 @@ namespace DwarfSimulator.Lobby
                 if (ReferenceEquals(orchestrator.activeLobby, startingLobby))
                 {
                     screen.SetStatus("Connecting to the game...");
+                    BuildJourney(seed);
                     orchestrator.gameAllocator.Connect(joinInfo.connection, true);
                 }
             }).Forget("[LobbyView] StartGame failed");
@@ -583,7 +564,8 @@ namespace DwarfSimulator.Lobby
             var joiningLobby = _lobby;
             LaunchGame(async screen =>
             {
-                if (!GameStartKeys.TryReadConnectionInfo(rawConnectionInfo, out var info))
+                if (!GameStartKeys.TryReadConnectionInfo(rawConnectionInfo, out var info) ||
+                    !int.TryParse(info.worldSeed, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seed))
                     throw new Exception("Received malformed connection info from the lobby.");
 
                 screen.SetStatus("Loading the world...");
@@ -594,9 +576,18 @@ namespace DwarfSimulator.Lobby
                 if (ReferenceEquals(orchestrator.activeLobby, joiningLobby))
                 {
                     screen.SetStatus("Connecting to the game...");
+                    BuildJourney(seed);
                     orchestrator.gameAllocator.Connect(info, false);
                 }
             }).Forget("[LobbyView] JoinGame failed");
+        }
+
+        private static void BuildJourney(int seed)
+        {
+            var world = FindAnyObjectByType<ProceduralJourney>();
+            if (!world)
+                throw new InvalidOperationException("The procedural journey scene is missing its world generator.");
+            world.Generate(seed);
         }
 
         private async Task LaunchGame(Func<GameLoadingScreen, Task> flow)
@@ -625,13 +616,14 @@ namespace DwarfSimulator.Lobby
 
         private void ResetStartState()
         {
-            ResetStatusLabels();
-            _wasAllReady = false;
             _gameStarted = false;
+            ResetStatusLabels();
             _loadingGame = false;
-            _allReadyTimer = _timeToStartGame;
             if (_lobby?.isOwner == true)
+            {
                 _lobby.lobbyData.RemoveData(LOBBY_CONN_INFO);
+                _lobby.lobbyData.SetData(LOBBY_STATUS_DETAILS_STRING, _lobbyStatusDetails.text);
+            }
             ConnectToLobby(_lobby);
             OnOwnerChanged(_lobby?.owner);
             // _lobby?.localPlayer?.SetReady(false);
@@ -751,6 +743,9 @@ namespace DwarfSimulator.Lobby
         private void UpdateLocalPlayerData(ILobby lobby)
         {
             bool localPlayerReady = lobby.localPlayer?.isReady == true;
+            string localName = lobby.localPlayer?.displayName;
+            if (!string.IsNullOrWhiteSpace(localName))
+                DwarfSimulator.Player.Player.LocalDisplayName = localName;
 
             if (!_readyStateInitialized || _wasReady != localPlayerReady)
             {
@@ -787,7 +782,7 @@ namespace DwarfSimulator.Lobby
         private void ResetStatusLabels()
         {
             _lobbyStatus.SetText("WAITING FOR PLAYERS");
-            _lobbyStatusDetails.SetText("READY UP!");
+            RefreshPlayerCount();
         }
 
         private void RenderPlayerList(ILobby lobby)
@@ -804,8 +799,15 @@ namespace DwarfSimulator.Lobby
                 i++;
             }
 
+            RefreshPlayerCount();
             UpdateLocalPlayerData(lobby);
             RefreshStartButton();
+        }
+
+        private void RefreshPlayerCount()
+        {
+            if (_lobby != null && !_gameStarted)
+                _lobbyStatusDetails.SetText($"{_lobby.players.Count}/{JourneyTeams.PlayerCount} players (min {_minPlayerCount}) · teams of {JourneyTeams.PlayersPerTeam}");
         }
 
         private void CreatePlayerEntry(IPlayer player, int index)

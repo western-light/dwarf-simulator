@@ -25,7 +25,6 @@ namespace DwarfSimulator.Lobby
         [SerializeField] private GameObject _customiseMenuContent;
         [SerializeField] private TMP_InputField _codeField;
         [SerializeField] private string _lobbyName = "A_Gnome_Story";
-        [SerializeField] private int _maxPlayer = 4;
         [SerializeField] private CinemachineSplineDolly _splineDolly;
         [SerializeField] private int _dollyDotSettings = 0;
         [SerializeField] private int _dollyDotMain = 2;
@@ -260,7 +259,7 @@ namespace DwarfSimulator.Lobby
                 return;
             var lobbySettings = new LobbySettings
             {
-                maxPlayers = _maxPlayer,
+                maxPlayers = Player.JourneyTeams.PlayerCount,
                 visibility = LobbyVisibility.Private,
                 name = _lobbyName,
                 metadata = new Dictionary<string, string> { [LobbyView.LOBBY_PUBLIC] = "0" }
@@ -457,37 +456,7 @@ namespace DwarfSimulator.Lobby
                 return;
             }
 
-            StartGameFromMatch(result).Forget("[MatchmakingView] StartGameFromMatch failed");
-        }
-
-        private async Task StartGameFromMatch(MatchResult result)
-        {
-            _orchestrator.activeLobby = null;
-            var allocator = _orchestrator.gameAllocator;
-            var screen = GameLoadingScreen.Show(_menuTheme, "Preparing the game...");
-
-            try
-            {
-                await screen.WaitUntilCoveredAsync();
-                var response = await allocator.AllocateGame(result);
-
-                if (!response.success)
-                    throw new Exception(response.error);
-
-                screen.SetStatus("Loading the world...");
-                await allocator.LoadGame(result);
-                if (!GameSession.TryGet(SceneManager.GetActiveScene(), out var session) || !session.isExiting)
-                {
-                    screen.SetStatus("Connecting to the game...");
-                    allocator.Connect(response.connection, result.isHost);
-                }
-            }
-            catch (Exception e)
-            {
-                Toaster.PushError("Failed to start game", e);
-                Debug.LogException(e, allocator);
-                GameSceneFlow.HandleLaunchFailure(screen);
-            }
+            Toaster.PushError("Could not start journey", "Matchmaking must provide an eight-player lobby.");
         }
 
         public void Cancel()

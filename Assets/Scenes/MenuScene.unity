@@ -3547,7 +3547,6 @@ MonoBehaviour:
   _privateIcon: {fileID: 21300000, guid: 06fd2aca8df544e7589f43c2dcd7a537, type: 3}
   _startButton: {fileID: 212582293}
   _lobbyManager: {fileID: 393882606}
-  _timeToStartGame: 3
   _lobbyStatus: {fileID: 953459222}
   _lobbyStatusDetails: {fileID: 1553157449}
   _connectToPurrnetInLobby: 1
@@ -3574,7 +3573,6 @@ MonoBehaviour:
   _customiseMenuContent: {fileID: 508592287}
   _codeField: {fileID: 69665786}
   _lobbyName: A_Gnome_Story
-  _maxPlayer: 4
   _splineDolly: {fileID: 653027891}
   _dollyDotSettings: 0
   _dollyDotMain: 2
@@ -16134,7 +16132,7 @@ MonoBehaviour:
   m_MinWidth: -1
   m_MinHeight: -1
   m_PreferredWidth: -1
-  m_PreferredHeight: 10
+  m_PreferredHeight: 14
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1

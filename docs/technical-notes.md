@@ -2,6 +2,99 @@
 
 [Retour à la présentation du projet](../README.md)
 
+## Partie procédurale
+
+Le menu lance `ProceduralJourney` avec huit joueurs. L’hôte choisit une seed
+entière ou laisse le jeu en tirer une. La seed voyage avec les informations
+de connexion EOS. Tous les clients génèrent le même terrain et les mêmes
+décors avant de se connecter. Le serveur gère les moutons, la physique des
+voitures et la progression des équipages.
+
+Les places sont regroupées par deux à partir de la liste des membres du lobby.
+Chaque équipe a sa voiture, ses feux de camp et sa cinématique de fin.
+La réapparition et la reconnexion reprennent le dernier checkpoint de l’équipe.
+Ouvrir `ProceduralJourney` directement dans Unity lance un aperçu local avec
+la valeur `Preview Seed` du composant de génération.
+
+Chaque seed compose 10 à 12 étapes à partir de neuf épreuves : chaque épreuve
+apparaît au moins une fois, jamais deux fois de suite, et le barrage clôt la côte.
+La route suit une grande courbe côtière, avec des lacets et des changements
+d'altitude entre les sites. La couleur et le relief se mélangent aux transitions.
+Les relais temporisés, les treuils, les chaînes, les lanternes et les passages de
+véhicules sont validés par le serveur. Le serveur mémorise les épreuves réussies par équipe et exige leur
+réussite pour l'arrivée. Les sauts disposent d'un feu de camp en amont.
+
+Les épreuves ajoutées :
+
+- **Pont-levis** : une douve coupe la route. Un gnome traverse à pied sur des
+  pierres de gué espacées d'un petit saut et tire le levier sur l'autre rive ;
+  le pont s'abaisse pour son équipage uniquement. Le conducteur traverse et
+  récupère le sauteur. Une chute dans la douve le fait réapparaître près de la
+  voiture.
+
+- **Pont de corde** : un long pont suspendu au-dessus d'une gorge. Chaque planche
+  craque puis tombe peu après le passage d'une voiture ou d'un gnome, et revient
+  au bout de 8 à 11 s. Rouler vite suffit ; s'arrêter, non. Le pont de la première
+  équipe est donc troué pour les suivantes.
+- **Chasse aux lanternes** : trois lanternes cachées dans la forêt dense, reliées
+  à la route par des champignons lumineux. Les trois doivent brûler dans une
+  fenêtre de 75 s pour ouvrir la porte de racines ; l'équipage doit se séparer.
+- **Rebond champignon** : un chapeau géant projette la voiture par-dessus un
+  arbre couché. Il faut au moins 5 m/s au décollage et atterrir dans la zone.
+
+Entre les épreuves, le planificateur de `JourneyRoute` réserve des tronçons pour :
+
+- **Les fourches** : la route sûre fait un grand détour pendant qu'un raccourci
+  file tout droit. Il peut s'agir d'un pont de corde fragile au-dessus d'un gouffre,
+  d'un sentier de rondins boueux en forêt ou d'une corniche sans rambarde. Un
+  panneau annonce les deux choix.
+- **Les sentiers sans issue** : un trésor (avec amélioration), un belvédère, un
+  pont effondré, une île flottante reliée par une passerelle, un cimetière de
+  gnomes trop pressés, ou rien du tout. Les panneaux mentent parfois.
+- **Les lacs** : roseaux, nénuphars, ponton, barque. L'eau profonde est mortelle
+  pour les gnomes ; les berges restent sûres.
+
+Tout est dérivé de la seed. Une même seed redonne exactement le même monde.
+
+Couper à travers champs ne permet pas d'éviter une épreuve : un feu de camp ne
+s'allume pas tant que les épreuves précédentes de l'équipe ne sont pas validées
+(message « Clear stage N »), et l'arrivée exige toutes les épreuves. Hors de la
+route, des sentiers et des camps, le terrain est une surface `Rough` : adhérence
+réduite et freinage continu (moins marqué avec des pneus tout-terrain). Les
+arbres ont un tronc solide jusqu'à 130 m de la route.
+
+Le terrain utilise des colonnes espacées de 2,5 m jusqu'à 112 m de la route, puis
+de plus en plus larges. Un plancher doux empêche les creux intérieurs de passer
+sous la mer. Les gouffres et les lacs sont creusés volontairement. La route
+porte des ondulations, deux ornières et quelques bosses qui font décoller les
+voitures rapides ; les sites d'épreuve et les jonctions restent plats.
+Le terrain est rendu en facettes (shader `JourneyTerrain`, normales calculées
+par pixel) ; sa collision ne couvre que ±175 m autour de la route. Les berges
+plongent franchement sous l'eau pour éviter le scintillement. Il n'y a plus de
+plan de mer global : la mer est une bande maillée au-delà du rivage, les lacs et
+les rivières des gorges ont leur propre maillage (`JourneyWater`, écume selon la
+profondeur), et un unique volume `Fall catcher` sous le monde récupère les chutes.
+
+La ville de départ : une place pavée avec fontaine, marché et café, un parking
+où chaque équipe a sa place colorée (voitures garées autour), puis une rue
+commerçante bordée de boutiques surmontées d'appartements avant la sortie de
+ville. Les bâtiments sont alignés par leurs bounds réels, façade côté rue.
+Les accessoires sont posés au sol en fonction de la pente (`Settle`, `SlopeDrop`) ;
+les arbres n'ont plus qu'une capsule de tronc, solide seulement près de la route.
+
+Les camps sont des clairières aplanies : quatre places de parking numérotées le
+long de la route, le feu, les tentes et les caches d'amélioration derrière les
+places, sans chevauchement avec le décor.
+
+`JourneyCulling` masque les rendus éloignés par cellules de 64 m sans désactiver
+les collisions, pour que le serveur simule toujours tous les équipages. La
+distance dépend du réglage **Distance d'affichage** (240 à 720 m) ; le brouillard
+et le plan de coupe des caméras Cinemachine la suivent. **Végétation** réduit la
+portée et la densité des petits détails. **Ombres**, **Résolution de rendu**
+(FSR en dessous de 100 %) et **Occlusion ambiante** modifient une copie runtime
+de l'asset URP, jamais l'asset du projet. Les petites configurations démarrent
+un cran plus bas.
+
 ## Chat vocal
 
 Le mode initial est la détection de voix. Un choix de transmission déjà
@@ -116,7 +209,10 @@ points précis sur un terrain dégagé. Sans point explicite, le système cherch
 un sol praticable autour du feu, en évitant les volumes dangereux et obstacles.
 Les clés des feux dépendent de leur scène et position. Éviter de déplacer un feu
 pendant une partie réseau. Le checkpoint d’arrivée sur la plage déclenche la
-cinématique de fin pour l’équipage.
+cinématique de fin pour l’équipage. Le serveur note aussi l’ordre d’arrivée des
+équipes (`Player.JourneyFinished` → `JourneyChallengeBoard`, liste synchronisée),
+et le podium de la plage (`JourneyPodium`) affiche le drapeau et le nom des trois
+premières équipes.
 
 Les surfaces d’eau de la scène portent `JourneyHazard`, qui crée un volume
 sous leur surface. Pour une autre étendue d'eau, ajouter ce
@@ -125,8 +221,13 @@ Trigger. `Player.Kill()` est le point d'entrée d'un futur système de santé.
 Une chute sous -30 m déclenche aussi un retour de secours ; le seuil à pied
 est configurable sur `JourneyPlayer` dans le prefab du joueur.
 
-La mort à pied ramène le joueur au dernier feu partagé, ou à son point de départ
-si aucun feu n’est activé. Une voiture libre est ramenée au checkpoint, avec
+La mort à pied ramène d'abord le joueur auprès de son coéquipier vivant : s'il
+conduit, le joueur est replacé directement à la place libre de la voiture ; s'il
+est à pied, à côté de lui sur un sol sûr. Sinon, retour au dernier feu partagé,
+ou au point de départ si aucun feu n’est activé. Une récupération de voiture ne
+concerne que la voiture de l'équipe (`CanRecoverFor`) : celle d'une équipe
+adverse n'est jamais téléportée. Au feu, chaque voiture revient sur la place
+de son équipe, ou la première place libre. Une voiture libre est ramenée au checkpoint, avec
 priorité à la dernière voiture utilisée. Si elle est encore occupée, le jeu
 cherche un véhicule de réserve. Si la voiture tombe dans l’eau, elle revient
 avec ses occupants. L'écran existant avec le nain animé couvre la transition, puis le

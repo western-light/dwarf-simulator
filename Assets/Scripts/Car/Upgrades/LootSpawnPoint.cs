@@ -16,6 +16,12 @@ namespace DwarfSimulator.Car
         public float SpawnChance => spawnChance;
         public bool Rolled { get; set; }
 
+        public void Configure(Vector3 position, int upgradeId)
+        {
+            transform.position = position;
+            guaranteedUpgrade = CarUpgradeCatalog.Get(upgradeId);
+        }
+
         public bool Accepts(CarUpgradeDefinition definition)
         {
             if (definition == null)

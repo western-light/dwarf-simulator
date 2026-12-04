@@ -15,6 +15,11 @@ namespace DwarfSimulator.Player
         private PlayerCustomisationLoader _customisationLoader;
         private GnomeAvatar _avatar;
         private readonly SyncVar<PlayerCustomisation> _customisation = new(ownerAuth: true);
+        private readonly SyncVar<string> _displayName = new("", ownerAuth: true);
+
+        /// <summary>Pseudo of the local player, set by the lobby; sent to everyone when the gnome spawns.</summary>
+        public static string LocalDisplayName { get; set; }
+        public string DisplayName => _displayName.value;
 
         public Transform Seat { get; private set; }
         public bool IsSeated => Seat != null;
@@ -41,6 +46,8 @@ namespace DwarfSimulator.Player
                 gameObject.AddComponent<PlayerSoundEmitter>();
             if (!TryGetComponent<PlayerFootprints>(out _))
                 gameObject.AddComponent<PlayerFootprints>();
+            if (!TryGetComponent<PlayerNameTag>(out _))
+                gameObject.AddComponent<PlayerNameTag>();
         }
 
         public void NotifyInteract()
@@ -67,6 +74,7 @@ namespace DwarfSimulator.Player
             {
                 GamePreferences.Gameplay?.Enable();
                 _customisation.value = PlayerCustomisationLoader.LoadLocal();
+                _displayName.value = string.IsNullOrWhiteSpace(LocalDisplayName) ? "Gnome" : LocalDisplayName.Trim();
             }
 
             _customisation.onChanged += ApplyCustomisation;
@@ -79,6 +87,12 @@ namespace DwarfSimulator.Player
             if (isOwner && _journeyTransition) GameLoadingScreen.Current?.Dismiss();
             _customisation.onChanged -= ApplyCustomisation;
             base.OnDespawned();
+        }
+
+        protected override void OnOwnerChanged(PlayerID? oldOwner, PlayerID? newOwner, bool asServer)
+        {
+            base.OnOwnerChanged(oldOwner, newOwner, asServer);
+            ApplyCampfires();
         }
 
         private void ApplyCustomisation(PlayerCustomisation data)

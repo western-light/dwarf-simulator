@@ -4,13 +4,14 @@
 
 **One gnome steers. The other works the pedals. Good luck agreeing on when to brake.**
 
-*A Gnome Story* is an **online co-op road trip for at least 2 players**. Share one car and talk your way from the city to the beach at the end of the world.
+*A Gnome Story* is an **online co-op road trip for 8 players in four teams of two**. Each pair shares a car and talks its way from the city to the beach.
 
 ## The road trip
 
 - **Share the controls.** One player steers while another works the accelerator and brake. Use built-in voice chat to get through the next corner together.
-- **Take the scenic route.** Drive through cornfields, forests and snowy passes. Look for engines, brakes and tires in farmyards and roadside camps.
-- **Get out when the road gets rough.** Drag fallen logs out of the way, stop at campfires to unlock shared checkpoints, and watch out for sheep.
+- **Drive a different route each time.** The seed changes the length, bends, scenery and roadside encounters between the city and the beach. Look for vehicle upgrades in roadside camps.
+- **Clear the route together.** Cross ravines and crumbling rope bridges at full speed, weave through quarries and sheep pens, bounce over fallen giants on mushroom caps, and head out on foot to release logging chains, power a relay and operate a winch, or split up to light three lanterns hidden in the woods. Campfires save a checkpoint for your team. The trip is designed for roughly 10–20 minutes, depending on the seed and the crew.
+- **Pick your path.** Forks offer a safe detour or a risky shortcut. Side trails lead to treasure, floating islands, viewpoints, or nowhere at all.
 
 | Split the driving | Clear the road | Cross the snowy pass |
 | :---: | :---: | :---: |
@@ -25,7 +26,9 @@
 
 ## Play online
 
-Choose **Join** for automatic matchmaking or create a lobby to play with friends. Once in the game, approach the car and use **Interact** to pick **Steering** or **Pedals**. Set up your microphone and choose voice detection or push-to-talk under **Settings → Audio**.
+Choose **Join** for matchmaking or create a lobby to play with friends. The host can start once all eight places are filled. Enter an integer in **World seed** to replay a route or leave the field blank for a random seed. In game, **Pause → Copy seed** copies the current seed.
+
+Approach the car marked with your team number and use **Interact** to pick **Steering** or **Pedals**. Set up your microphone and choose voice detection or push-to-talk under **Settings → Audio**.
 
 ### Default keyboard controls
 
@@ -43,15 +46,15 @@ Choose **Join** for automatic matchmaking or create a lobby to play with friends
 1. Install **Unity 6000.6.8f1** through Unity Hub. The required version is recorded in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
 2. Clone this repository and run `git lfs pull` from the project folder to fetch the source art stored with Git LFS.
 3. Add the project folder in Unity Hub, wait for the import, then open [MenuScene](Assets/Scenes/MenuScene.unity) and press **Play**.
-4. To try the shared driving controls locally, run the game in the editor and a second desktop build, then join the same lobby from both.
+4. To preview a route locally, open [ProceduralJourney](Assets/Scenes/ProceduralJourney.unity) and press **Play**. Set **Preview Seed** on the PurrNet object to try a specific route.
 
-[GameScene](Assets/Scenes/GameScene.unity) contains the playable world and is the scene to open for level editing.
+[GameScene](Assets/Scenes/GameScene.unity) contains the original handcrafted route for level editing.
 
 ## Project guide
 
 | What you’re looking for | Where to go |
 | --- | --- |
-| Points of interest, checkpoints and road layout | [GameScene](Assets/Scenes/GameScene.unity) |
+| Procedural route and decorative assets | [ProceduralJourney](Assets/Scenes/ProceduralJourney.unity) |
 | Terrain, roads, fields and vegetation tools | [Low Poly World guide](Assets/Packages/LowPolyWorld/README.md) |
 | Voice chat, audio, HUD, recovery and vehicle systems | [Technical notes](docs/technical-notes.md) |
 | Edit Mode tests | [Assets/Tests/Editor](Assets/Tests/Editor) |

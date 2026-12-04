@@ -64,6 +64,19 @@ namespace PurrNet.EOSTransport
             set => _remoteProductUserId = value;
         }
 
+        public Predicate<string> acceptPeer { get; set; }
+
+        public bool TryGetPeerUserId(Connection connection, out string userId)
+        {
+            if (_isHostLoopback && connection.connectionId == LOOPBACK_CONNECTION_ID)
+            {
+                userId = _remoteProductUserId;
+                return !string.IsNullOrEmpty(userId);
+            }
+            userId = null;
+            return _server != null && _server.TryGetPeerUserId(connection.connectionId, out userId);
+        }
+
         public float connectionTimeout
         {
             get => _connectionTimeout;

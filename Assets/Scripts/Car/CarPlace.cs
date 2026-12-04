@@ -135,6 +135,10 @@ namespace DwarfSimulator.Car
         [SerializeField, Min(1f)] private float blackoutSeconds = 90f;
         [SerializeField, Min(1f)] private float recoverySeconds = 30f;
 
+        public int JourneyTeam { get; set; }
+        public bool CanRecoverFor(int team) => JourneyTeam == team;
+        private bool CanUseCar(Player.Player player) => JourneyTeam == 0 || (player && player.JourneyTeam == JourneyTeam);
+
         private readonly SyncVar<SeatAssignments> _seats = new();
         private SyncVar<float> _steer = new();
         private readonly SyncVar<float> _throttle = new();
@@ -303,6 +307,8 @@ namespace DwarfSimulator.Car
         {
             if (!isSpawned)
                 return "Unavailable";
+            if (!CanUseCar(player))
+                return $"Team {JourneyTeam} vehicle";
             if (choiceIndex == _exitChoice)
                 return player != null && player.IsSeated && player.SeatInteractable == _interactable ? null : "Already outside";
             if (choiceIndex == _repairChoice)
@@ -315,6 +321,7 @@ namespace DwarfSimulator.Car
             SeatAssignments seats = _seats.value;
             if (choiceIndex == 2)
             {
+                if (JourneyTeam > 0) return "Two-seat crew";
                 if (owner.HasValue && seats.IsPassenger(owner.Value))
                     return "Current seat";
                 return seats.HasFreePassengerSeat(PassengerSeatCount) ? null : "Vehicle full";
@@ -523,6 +530,7 @@ namespace DwarfSimulator.Car
         [ServerRpc(requireOwnership: false)]
         private void RequestPassengerSeatRpc(RPCInfo info = default)
         {
+            if (JourneyTeam > 0) { SeatRequestFailed(info.sender, "Two-seat crew"); return; }
             if (_awaitingRecovery) { SeatRequestFailed(info.sender, "Vehicle is recovering"); return; }
             if (!Player.Player.TryGetPlayer(info.sender, out var player))
             {
@@ -549,6 +557,11 @@ namespace DwarfSimulator.Car
 
         private bool CanEnter(PlayerID sender, Player.Player player)
         {
+            if (!CanUseCar(player))
+            {
+                SeatRequestFailed(sender, $"Team {JourneyTeam} vehicle");
+                return false;
+            }
             if (player.IsSeated)
             {
                 SeatRequestFailed(sender, "Already seated");

@@ -13,6 +13,8 @@ namespace PurrNet.Lobby
         public string serverAddress;
         public int serverPort;
 
+        public string worldSeed;
+
         /// <summary>Opaque token an allocator may attach (e.g. a matchmaker ticket id). Transports are free to ignore it.</summary>
         public string connectionToken;
 

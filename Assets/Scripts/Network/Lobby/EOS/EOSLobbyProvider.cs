@@ -16,16 +16,13 @@ namespace DwarfSimulator.Lobby.EOS
     [CreateAssetMenu(menuName = "PurrLobby/EOS/Lobby Provider", fileName = "EOS Lobby Provider", order = -204)]
     public class EOSLobbyProvider : LobbyProvider
     {
-        [Tooltip("Default max players for newly created lobbies.")]
-        [SerializeField] private int _maxPlayers = 4;
-
         [Tooltip("Searches only see lobbies with the same bucket. Change it to keep builds or game modes apart.")]
-        [SerializeField] private string _bucketId = "gnome-story";
+        [SerializeField] private string _bucketId = "gnome-story-road-trip-v2";
 
         [Tooltip("Upper bound on lobbies returned by one search (EOS allows up to 200).")]
         [SerializeField, Range(1, LobbyInterface.MAX_SEARCH_RESULTS)] private int _maxSearchResults = 50;
 
-        public override int maxPlayer => _maxPlayers;
+        public override int maxPlayer => DwarfSimulator.Player.JourneyTeams.PlayerCount;
 
         public override LobbyCapabilities capabilities => LobbyCapabilities.All;
 
@@ -34,13 +31,12 @@ namespace DwarfSimulator.Lobby.EOS
             if (!EOSLobbyApi.isReady)
                 return LobbyResponse.Failure(EOSLobbyApi.NotLoggedIn);
 
-            var maxPlayers = settings.maxPlayers > 0 ? settings.maxPlayers : _maxPlayers;
             var localUserId = EOSLobbyApi.localUserId;
 
             var options = new CreateLobbyOptions
             {
                 LocalUserId = localUserId,
-                MaxLobbyMembers = (uint)maxPlayers,
+                MaxLobbyMembers = (uint)maxPlayer,
                 PermissionLevel = settings.visibility == LobbyVisibility.Public
                     ? LobbyPermissionLevel.Publicadvertised
                     : LobbyPermissionLevel.Inviteonly,

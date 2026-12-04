@@ -14,5 +14,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/GameScene.unity
     guid: c028f16958b0fe0b98e05fdf69ef0a19
+  - enabled: 1
+    path: Assets/Scenes/ProceduralJourney.unity
+    guid: a75c8c19037840ffa2c2b9e88e7c49cd
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
